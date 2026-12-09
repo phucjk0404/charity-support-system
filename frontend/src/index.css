@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #0891B2;
+  --color-primary-hover: #0E7490;
+  --color-secondary: #22D3EE;
+  --color-cta: #F97316;
+  --color-cta-hover: #EA580C;
+  --color-background: #F8FAFC;
+  --color-surface-tint: #ECFEFF;
+  --color-surface: #FFFFFF;
+  --color-text: #0F172A;
+  --color-heading: #164E63;
+  --color-text-muted: #475569;
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-danger: #DC2626;
+}
+
+@layer base {
+  body {
+    font-family: 'Noto Sans', 'Be Vietnam Pro', sans-serif;
+    background-color: var(--color-background);
+    color: var(--color-text);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
