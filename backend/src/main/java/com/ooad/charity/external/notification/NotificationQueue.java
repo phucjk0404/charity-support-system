@@ -4,13 +4,16 @@ import com.ooad.charity.domain.user.Notification;
 import com.ooad.charity.persistence.UserDB;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
  * NotificationQueue — Hàng đợi thông điệp bền vững giữa ReviewProcess và NotificationProcess
- * (Architecture Handbook Mục 2.3.6). Mảng 4 (UC 2.15) và Mảng 5 (UC 2.14) gọi chung interface này.
+ * (Architecture Handbook Mục 2.3.6). Đẩy sang NotificationWorker (@Async) CHỈ SAU KHI
+ * giao dịch CSDL bên ngoài đã commit để tránh race condition @Transactional + @Async.
  */
 @Component
 @RequiredArgsConstructor
@@ -29,7 +32,17 @@ public class NotificationQueue {
                 .deliveryStatus("PENDING_RETRY")
                 .build();
         Notification saved = userDB.saveNotification(notification);
-        notificationWorker.dispatchAsync(saved);
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    notificationWorker.dispatchAsync(saved);
+                }
+            });
+        } else {
+            notificationWorker.dispatchAsync(saved);
+        }
         return saved;
     }
 }

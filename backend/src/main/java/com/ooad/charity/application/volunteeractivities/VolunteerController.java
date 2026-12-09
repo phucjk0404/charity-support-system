@@ -1,26 +1,16 @@
 package com.ooad.charity.application.volunteeractivities;
 
+import com.ooad.charity.application.volunteeractivities.dto.*;
+import com.ooad.charity.application.volunteeractivities.service.VolunteerService;
 import com.ooad.charity.common.ApiResponse;
-import com.ooad.charity.common.BusinessException;
-import com.ooad.charity.domain.campaign.Campaign;
-import com.ooad.charity.domain.volunteeractivity.VolunteerParticipation;
-import com.ooad.charity.domain.volunteeractivity.VolunteerRegistration;
-import com.ooad.charity.external.notification.NotificationQueue;
-import com.ooad.charity.persistence.CampaignDB;
-import com.ooad.charity.persistence.VolunteerActivityDB;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * VolunteerController — Application::VolunteerActivities (UC 2.7, 2.8, 2.9, 2.15).
@@ -31,119 +21,129 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class VolunteerController {
 
-    private final VolunteerActivityDB volunteerActivityDB;
-    private final CampaignDB campaignDB;
-    private final NotificationQueue notificationQueue;
+    private final VolunteerService volunteerService;
+
+    // ---------- UC 2.7: Đăng ký tham gia chiến dịch ----------
+
+    @GetMapping("/campaigns/open")
+    @PreAuthorize("hasRole('VOLUNTEER')")
+    public ApiResponse<List<OpenVolunteerCampaignDTO>> loadOpenVolunteerCampaigns(Authentication auth) {
+        return ApiResponse.ok(volunteerService.loadOpenVolunteerCampaigns(auth.getName()));
+    }
+
+    @GetMapping("/registrations/prepare")
+    @PreAuthorize("hasRole('VOLUNTEER')")
+    public ApiResponse<PrepareRegistrationDTO> prepareRegistrationForm(
+            Authentication auth,
+            @RequestParam String campaignId
+    ) {
+        return ApiResponse.ok(volunteerService.prepareRegistrationForm(auth.getName(), campaignId));
+    }
 
     @PostMapping("/registrations")
     @PreAuthorize("hasRole('VOLUNTEER')")
-    @Transactional
-    public ApiResponse<VolunteerRegistration> register(
+    public ApiResponse<VolunteerRegistrationDetailDTO> submitRegistration(
             Authentication auth,
-            @Valid @RequestBody RegisterVolunteerRequest req
+            @Valid @RequestBody SubmitRegistrationRequest req
     ) {
-        Campaign campaign = campaignDB.getCampaignById(req.getCampaignId())
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy chiến dịch."));
-        if (!"OPEN".equalsIgnoreCase(campaign.getStatus()) || !campaign.isAcceptingVolunteers()) {
-            throw new BusinessException("Chiến dịch hiện không tuyển tình nguyện viên.");
-        }
-        if (campaign.getApprovedVolunteers() >= campaign.getMaxVolunteers()) {
-            throw new BusinessException("Chiến dịch đã đủ chỉ tiêu tình nguyện viên.");
-        }
-        if (volunteerActivityDB.hasActiveRegistration(req.getCampaignId(), auth.getName())) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Bạn đã đăng ký chiến dịch này trước đó.");
-        }
-
-        VolunteerRegistration registration = VolunteerRegistration.builder()
-                .registrationId("VREG-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase())
-                .campaignId(campaign.getCampaignId())
-                .volunteerId(auth.getName())
-                .note(req.getNote())
-                .registeredAt(LocalDateTime.now())
-                .reviewStatus("PENDING")
-                .build();
-
         return ApiResponse.ok("Gửi đơn đăng ký tình nguyện thành công.",
-                volunteerActivityDB.saveRegistration(registration));
+                volunteerService.submitRegistration(auth.getName(), req));
     }
+
+    // ---------- UC 2.8: Xem danh sách chiến dịch đã đăng ký ----------
 
     @GetMapping("/registrations/my")
     @PreAuthorize("hasRole('VOLUNTEER')")
-    public ApiResponse<List<VolunteerRegistration>> myRegistrations(Authentication auth) {
-        return ApiResponse.ok(volunteerActivityDB.getRegistrationsByVolunteer(auth.getName()));
+    public ApiResponse<List<VolunteerRegistrationDetailDTO>> getRegisteredCampaigns(Authentication auth) {
+        return ApiResponse.ok(volunteerService.getRegisteredCampaigns(auth.getName()));
     }
+
+    @GetMapping("/registrations/{registrationId}")
+    @PreAuthorize("hasAnyRole('VOLUNTEER', 'ADMIN')")
+    public ApiResponse<VolunteerRegistrationDetailDTO> getRegistrationDetail(
+            Authentication auth,
+            @PathVariable String registrationId
+    ) {
+        boolean isAdmin = hasRole(auth, "ROLE_ADMIN");
+        return ApiResponse.ok(volunteerService.getRegistrationDetail(auth.getName(), isAdmin, registrationId));
+    }
+
+    // ---------- UC 2.9: Xem lịch sử tham gia ----------
 
     @GetMapping("/participations/my")
     @PreAuthorize("hasRole('VOLUNTEER')")
-    public ApiResponse<List<VolunteerParticipation>> myParticipationHistory(Authentication auth) {
-        return ApiResponse.ok(volunteerActivityDB.getParticipationsByVolunteer(auth.getName()));
+    public ApiResponse<List<VolunteerParticipationDetailDTO>> getParticipationHistory(Authentication auth) {
+        return ApiResponse.ok(volunteerService.getParticipationHistory(auth.getName()));
     }
+
+    @GetMapping("/participations/{participationId}")
+    @PreAuthorize("hasAnyRole('VOLUNTEER', 'ADMIN')")
+    public ApiResponse<VolunteerParticipationDetailDTO> getParticipationDetail(
+            Authentication auth,
+            @PathVariable String participationId
+    ) {
+        boolean isAdmin = hasRole(auth, "ROLE_ADMIN");
+        return ApiResponse.ok(volunteerService.getParticipationDetail(auth.getName(), isAdmin, participationId));
+    }
+
+    @PostMapping("/participations/{participationId}/complete")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<VolunteerParticipationDetailDTO> markParticipationCompleted(
+            Authentication auth,
+            @PathVariable String participationId
+    ) {
+        return ApiResponse.ok("Đã xác nhận hoàn thành hoạt động tình nguyện.",
+                volunteerService.markParticipationCompleted(auth.getName(), participationId));
+    }
+
+    // ---------- UC 2.15: Duyệt đăng ký tham gia chiến dịch ----------
 
     @GetMapping("/registrations/pending")
     @PreAuthorize("hasRole('ADMIN')")
-    public ApiResponse<List<VolunteerRegistration>> listPendingRegistrations() {
-        return ApiResponse.ok(volunteerActivityDB.getPendingRegistrations());
+    public ApiResponse<List<VolunteerRegistrationDetailDTO>> listRegistrationsForAdmin(
+            @RequestParam(required = false) String status
+    ) {
+        return ApiResponse.ok(volunteerService.listRegistrationsForAdmin(status));
     }
 
+    @PostMapping("/registrations/{registrationId}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<VolunteerRegistrationDetailDTO> approveVolunteerRegistration(
+            Authentication auth,
+            @PathVariable String registrationId
+    ) {
+        return ApiResponse.ok("Đã chấp thuận đơn đăng ký tình nguyện viên.",
+                volunteerService.approveVolunteerRegistration(auth.getName(), registrationId));
+    }
+
+    @PostMapping("/registrations/{registrationId}/reject")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<VolunteerRegistrationDetailDTO> rejectVolunteerRegistration(
+            Authentication auth,
+            @PathVariable String registrationId,
+            @Valid @RequestBody RejectRegistrationRequest req
+    ) {
+        return ApiResponse.ok("Đã từ chối đơn đăng ký tình nguyện viên.",
+                volunteerService.rejectVolunteerRegistration(auth.getName(), registrationId, req.getRejectionReason()));
+    }
+
+    /** Giữ tương thích ngược endpoint /review của Phase 0. */
     @PostMapping("/registrations/{registrationId}/review")
     @PreAuthorize("hasRole('ADMIN')")
-    @Transactional
-    public ApiResponse<VolunteerRegistration> reviewRegistration(
+    public ApiResponse<VolunteerRegistrationDetailDTO> reviewRegistration(
             Authentication auth,
             @PathVariable String registrationId,
             @RequestBody ReviewDecisionRequest req
     ) {
-        VolunteerRegistration reg = volunteerActivityDB.getRegistrationById(registrationId)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn đăng ký."));
-        if (!"PENDING".equalsIgnoreCase(reg.getReviewStatus())) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Đơn đăng ký đã được xét duyệt trước đó.");
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-        reg.setReviewedAt(now);
-        reg.setReviewedBy(auth.getName());
-
         if (req.isApprove()) {
-            Campaign campaign = campaignDB.getCampaignById(reg.getCampaignId()).orElseThrow();
-            if (campaign.getApprovedVolunteers() >= campaign.getMaxVolunteers()) {
-                throw new BusinessException("Chiến dịch đã đạt giới hạn số lượng tình nguyện viên.");
-            }
-            campaign.setApprovedVolunteers(campaign.getApprovedVolunteers() + 1);
-            campaignDB.save(campaign);
-
-            reg.setReviewStatus("APPROVED");
-            volunteerActivityDB.saveParticipation(VolunteerParticipation.builder()
-                    .participationId("VPART-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase())
-                    .registrationId(reg.getRegistrationId())
-                    .campaignId(reg.getCampaignId())
-                    .volunteerId(reg.getVolunteerId())
-                    .approvedAt(now)
-                    .participationStatus("ASSIGNED")
-                    .build());
-        } else {
-            reg.setReviewStatus("REJECTED");
-            reg.setRejectionReason(req.getRejectionReason());
+            return approveVolunteerRegistration(auth, registrationId);
         }
-
-        VolunteerRegistration saved = volunteerActivityDB.saveRegistration(reg);
-
-        // Phát thông báo bất đồng bộ sang NotificationProcess (UC 2.19)
-        notificationQueue.enqueueReviewResult(
-                saved.getVolunteerId(),
-                req.isApprove() ? "Đơn tình nguyện đã được chấp thuận" : "Đơn tình nguyện chưa được chấp thuận",
-                req.isApprove()
-                        ? "Chúc mừng bạn đã được duyệt tham gia chiến dịch " + saved.getCampaignId()
-                        : "Đơn đăng ký " + saved.getRegistrationId() + " bị từ chối. Lý do: " + req.getRejectionReason()
-        );
-
-        return ApiResponse.ok("Đã lưu kết quả xét duyệt.", saved);
+        return ApiResponse.ok("Đã từ chối đơn đăng ký tình nguyện viên.",
+                volunteerService.rejectVolunteerRegistration(auth.getName(), registrationId, req.getRejectionReason()));
     }
 
-    @Data
-    public static class RegisterVolunteerRequest {
-        @NotBlank
-        private String campaignId;
-        private String note;
+    private boolean hasRole(Authentication auth, String authority) {
+        return auth.getAuthorities().stream().anyMatch(a -> authority.equals(a.getAuthority()));
     }
 
     @Data

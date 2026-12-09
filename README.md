@@ -61,15 +61,22 @@ Sau khi chạy xong, bạn có ngay 3 dịch vụ:
 
 > Nếu **không dùng Docker**, bỏ qua Bước 1 và chạy Backend bằng profile `h2` ở Bước 2.
 
-### Bước 2: Chạy Backend Spring Boot (Terminal 1 hoặc IntelliJ IDEA)
+### Bước 2: Chạy Backend Spring Boot (VS Code / IntelliJ / CLI)
 
-- **Cách A — Mở bằng IntelliJ IDEA (dễ nhất, không cần cài Maven ngoài)**:
+- **Cách A — Chạy trực tiếp trên VS Code (Khuyên dùng — chạy chung 1 cửa sổ cả FE & BE)**:
+  1. Cài 2 Extension trong VS Code (`Ctrl + Shift + X`): **`Extension Pack for Java`** và **`Spring Boot Extension Pack`**, sau đó bấm `Ctrl + Shift + P` -> **`Reload Window`**.
+  2. Mở thư mục `charity-support-system` bằng VS Code và đợi góc dưới hiện **`Java: Ready`**.
+  3. Mở tab **Run and Debug (`Ctrl + Shift + D`)**, chọn 1 trong 2 cấu hình đã tạo sẵn trong `.vscode/launch.json` rồi bấm nút xanh ▶ (**F5**):
+     - **`Run Backend (H2 — Không cần Docker)`**: Chạy ngay bằng H2 in-memory (đủ 16 bảng Flyway + dữ liệu mẫu, không cần cài MySQL/Docker, **không cần sửa `application.yml`**).
+     - **`Run Backend (MySQL Docker — dev)`**: Chạy với MySQL 8 từ `docker compose up -d`.
+  4. *(Cách nhanh khác)*: Mở file `backend/src/main/java/com/ooad/charity/CharityApplication.java` -> bấm chữ **`Run`** ngay phía trên hàm `main` (lưu ý mặc định sẽ dùng profile `dev`/MySQL).
+  5. **Live Reload**: Nhờ `spring-boot-devtools`, mỗi khi sửa file `.java` và bấm `Ctrl + S`, VS Code tự compile lại và Spring Boot tự restart trong ~1–2 giây.
+- **Cách B — Mở bằng IntelliJ IDEA**:
   1. Mở thư mục `charity-support-system/backend` trong IntelliJ IDEA (chọn *Load Maven Project*).
   2. Bật Live Reload: `Settings -> Build, Execution, Deployment -> Compiler ->` tick **Build project automatically**, sau đó vào `Advanced Settings ->` tick **Allow auto-make to start even if developed application is currently running**.
-  3. Chạy class `com.ooad.charity.CharityApplication`.
-     - Nếu không dùng Docker MySQL: vào `Edit Configurations -> Active profiles` nhập `h2`.
-- **Cách B — Chạy bằng dòng lệnh (nếu máy đã cài Maven `mvn`)**:
-  ```powershell
+  3. Chạy class `com.ooad.charity.CharityApplication` *(nếu không dùng Docker: đặt Active profiles = `h2`)*.
+- **Cách C — Chạy bằng dòng lệnh Git Bash / PowerShell (nếu máy đã cài Maven `mvn`)**:
+  ```bash
   cd backend
   # Dùng MySQL Docker (mặc định):
   mvn spring-boot:run

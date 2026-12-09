@@ -4,7 +4,9 @@ target/
 *.tsbuildinfo
 .idea/
 *.iml
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/extensions.json
 .env
 .env.local
 *.log

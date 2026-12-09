@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Run Backend (H2 — Không cần Docker)",
+      "request": "launch",
+      "mainClass": "com.ooad.charity.CharityApplication",
+      "projectName": "charity-support-backend",
+      "vmArgs": "-Dspring.profiles.active=h2"
+    },
+    {
+      "type": "java",
+      "name": "Run Backend (MySQL Docker — dev)",
+      "request": "launch",
+      "mainClass": "com.ooad.charity.CharityApplication",
+      "projectName": "charity-support-backend",
+      "vmArgs": "-Dspring.profiles.active=dev"
+    }
+  ]
+}
