@@ -1,52 +1,322 @@
 # Hệ Thống Hỗ Trợ Hoạt Động Từ Thiện (OOAD — Nhóm 5)
 
-Ứng dụng web kết nối **Nhà hảo tâm**, **Tình nguyện viên**, **Người thụ hưởng**, **Quản trị viên** và **Nhân viên kế toán**, thiết kế bám sát bộ tài liệu `Assignment 03` (**Java Spring Boot 3 + MySQL 8 + Flyway + Spring Security JWT + React/Vite/TailwindCSS**).
+Ứng dụng web kết nối **Nhà hảo tâm**, **Tình nguyện viên**, **Người thụ hưởng**, **Quản trị viên** và **Nhân viên kế toán**, hỗ trợ quản lý chiến dịch từ thiện, tiếp nhận quyên góp trực tuyến qua mã QR, điều phối tình nguyện viên, thẩm định hồ sơ hỗ trợ và minh bạch báo cáo tài chính.
+
+> Mã nguồn được thiết kế ánh xạ **1-1** với bộ tài liệu `Assignment 03` (20 Use Cases, 23 Presentation Forms, 14 Controllers, 14 Domain Entities, 5 Persistence DAOs, 2 External Subsystems, 16 bảng CSDL).
 
 ---
 
-## 1. Cách chạy Full-stack (Vừa code vừa xem — Live Reload)
+## Mục Lục
 
-### Bước 1 — Bật Hạ tầng (MySQL 8 + Mailpit xem Email + Adminer)
+1. [Công nghệ sử dụng & Yêu cầu môi trường](#1-công-nghệ-sử-dụng--yêu-cầu-môi-trường)
+2. [Hướng dẫn chạy Project từ đầu (Live Reload — Vừa sửa vừa xem)](#2-hướng-dẫn-chạy-project-từ-đầu-live-reload--vừa-sửa-vừa-xem)
+3. [Tài khoản mẫu (5 vai trò)](#3-tài-khoản-mẫu-5-vai-trò)
+4. [Cấu trúc thư mục & Ánh xạ thiết kế OOAD](#4-cấu-trúc-thư-mục--ánh-xạ-thiết-kế-ooad)
+5. [Phân chia 5 mảng việc độc lập cho 5 thành viên](#5-phân-chia-5-mảng-việc-độc-lập-cho-5-thành-viên)
+6. [Danh sách REST API Endpoints hiện có](#6-danh-sách-rest-api-endpoints-hiện-có)
+7. [Hướng dẫn nối Frontend với API Backend thật](#7-hướng-dẫn-nối-frontend-với-api-backend-thật)
+8. [Quy trình Git & Quy tắc tránh Conflict](#8-quy-trình-git--quy-tắc-tránh-conflict)
+9. [Quy chuẩn giao diện (Design System)](#9-quy-chuẩn-giao-diện-design-system)
+10. [Xử lý lỗi thường gặp (Troubleshooting)](#10-xử-lý-lỗi-thường-gặp-troubleshooting)
+
+---
+
+## 1. Công nghệ sử dụng & Yêu cầu môi trường
+
+### Tech Stack
+| Tầng | Công nghệ |
+| :--- | :--- |
+| **Frontend** | React 18, TypeScript, Vite 6, TailwindCSS 3, React Router 6, Axios, Lucide Icons, Recharts |
+| **Backend** | Java 21, Spring Boot 3.3.5, Spring Web, Spring Data JPA (Hibernate), Spring Security + JWT (JJWT), Spring Mail, Flyway, Lombok, Springdoc OpenAPI (Swagger UI) |
+| **Database** | MySQL 8.0 (chạy qua Docker Compose) hoặc H2 in-memory (profile `h2` cho máy không cài Docker) |
+| **Email Sandbox** | Mailpit (hộp thư ảo tại localhost để xem email thông báo UC 2.19 & UC 2.3) |
+
+### Phần mềm cần cài trước trên máy từng thành viên
+- **Git** (Git Bash / PowerShell)
+- **JDK 21** (khuyên dùng Temurin / Oracle JDK 21)
+- **Node.js 20+** (đi kèm `npm`)
+- **IDE**:
+  - Backend: **IntelliJ IDEA** *(khuyên dùng vì có sẵn Maven tích hợp, không cần cài Maven ngoài)* hoặc VS Code + *Extension Pack for Java* + *Spring Boot Extension Pack*.
+  - Frontend: **VS Code** (khuyên cài *Tailwind CSS IntelliSense* và *ES7+ React snippets*).
+- **Docker Desktop** *(tùy chọn — nếu máy yếu không cài Docker thì chạy Backend bằng profile `h2` ở Mục 2)*.
+
+---
+
+## 2. Hướng dẫn chạy Project từ đầu (Live Reload — Vừa sửa vừa xem)
+
+### Bước 0: Clone code nhánh `develop`
 ```powershell
-cd c:\OOAD\charity-support-system
+git clone -b develop https://github.com/phucjk0404/charity-support-system.git
+cd charity-support-system
+```
+
+### Bước 1: Bật Hạ tầng (MySQL 8 + Mailpit + Adminer)
+```powershell
 docker compose up -d
 ```
-- **MySQL 8**: `localhost:3306` (`charity_db` / `charity_user` / `charity_password`)
-- **Mailpit (xem email thông báo UC 2.19)**: http://localhost:8025
-- **Adminer (xem bảng CSDL trên web)**: http://localhost:8081
+Sau khi chạy xong, bạn có ngay 3 dịch vụ:
+- **MySQL 8**: `localhost:3306` (`DB: charity_db` | `User: charity_user` | `Pass: charity_password`)
+- **Mailpit (xem Email gửi ra từ UC 2.19)**: http://localhost:8025
+- **Adminer (xem bảng MySQL trên web)**: http://localhost:8081 *(Server: `mysql`, User: `charity_user`, Pass: `charity_password`, DB: `charity_db`)*
 
-*(Nếu máy không cài Docker, bỏ qua Bước 1 và chạy Backend bằng profile `h2` ở Bước 2!)*
+> Nếu **không dùng Docker**, bỏ qua Bước 1 và chạy Backend bằng profile `h2` ở Bước 2.
 
-### Bước 2 — Chạy Backend Spring Boot (Terminal 1)
-```powershell
-cd c:\OOAD\charity-support-system\backend
-# Chạy với MySQL Docker (mặc định):
-mvn spring-boot:run
+### Bước 2: Chạy Backend Spring Boot (Terminal 1 hoặc IntelliJ IDEA)
 
-# Hoặc chạy ngay bằng H2 in-memory (không cần cài MySQL/Docker):
-mvn spring-boot:run -Dspring-boot.run.profiles=h2
-```
+- **Cách A — Mở bằng IntelliJ IDEA (dễ nhất, không cần cài Maven ngoài)**:
+  1. Mở thư mục `charity-support-system/backend` trong IntelliJ IDEA (chọn *Load Maven Project*).
+  2. Bật Live Reload: `Settings -> Build, Execution, Deployment -> Compiler ->` tick **Build project automatically**, sau đó vào `Advanced Settings ->` tick **Allow auto-make to start even if developed application is currently running**.
+  3. Chạy class `com.ooad.charity.CharityApplication`.
+     - Nếu không dùng Docker MySQL: vào `Edit Configurations -> Active profiles` nhập `h2`.
+- **Cách B — Chạy bằng dòng lệnh (nếu máy đã cài Maven `mvn`)**:
+  ```powershell
+  cd backend
+  # Dùng MySQL Docker (mặc định):
+  mvn spring-boot:run
+
+  # Hoặc chạy ngay bằng H2 in-memory (không cần Docker/MySQL):
+  mvn spring-boot:run -Dspring-boot.run.profiles=h2
+  ```
+
+Khi Backend lên thành công (`port 8080`):
 - **Swagger UI test API trực tiếp**: http://localhost:8080/swagger-ui.html
-- **H2 Console** *(khi chạy profile `h2`)*: http://localhost:8080/h2-console
-- **5 tài khoản mẫu đã tạo sẵn** (mật khẩu chung: `MatKhau123`, OTP cho Admin/Kế toán: `123456`):
-  - `nhahaotam` (`DONOR`), `tinhnguyenvien` (`VOLUNTEER`), `nguoithuhuong` (`BENEFICIARY`), `admin` (`ADMIN`), `ketoan` (`ACCOUNTANT`).
+  - Cách test API có bảo vệ JWT: Gọi `POST /api/auth/signin` -> copy `accessToken` -> bấm nút **Authorize** ở góc phải trên của Swagger -> dán token vào.
+- **H2 Console** *(khi chạy profile `h2`)*: http://localhost:8080/h2-console *(JDBC URL: `jdbc:h2:mem:charity_db`, User: `sa`, Pass để trống)*.
+- Flyway sẽ **tự động chạy `V1__init_schema.sql` (16 bảng) và `V2__seed_data.sql`** ngay khi khởi động!
 
-### Bước 3 — Chạy Frontend React + Vite (Terminal 2)
+### Bước 3: Chạy Frontend React + Vite (Terminal 2)
 ```powershell
-cd c:\OOAD\charity-support-system\frontend
+cd frontend
 npm install
 npm run dev
 ```
-- Mở trình duyệt tại: http://localhost:5173 (tự động proxy `/api/**` -> `http://localhost:8080`).
+- Mở trình duyệt tại: **http://localhost:5173**
+- **Instant HMR**: Mọi chỉnh sửa trong `frontend/src/**` tự động cập nhật trình duyệt trong <100ms khi bấm `Ctrl + S`.
+- **Không lo lỗi CORS**: `frontend/vite.config.ts` đã cấu hình sẵn proxy mọi request `/api/**` sang `http://localhost:8080`.
+- Trên cùng giao diện hiện có **thanh chuyển nhanh 5 vai trò (RBAC Demo)** để dễ bấm thử toàn bộ 23 màn hình.
 
 ---
 
-## 2. Ánh xạ 1-1 với Thiết kế OOAD (`Assignment 03`)
+## 3. Tài khoản mẫu (5 vai trò)
 
-- **Database (Flyway)**: `backend/src/main/resources/db/migration/V1__init_schema.sql` (**16 bảng**) + `V2__seed_data.sql`.
-- **14 Domain Entities (5 gói)**: `domain/{user, campaign, volunteeractivity, support, finance}`.
-- **Persistence DAO**: `DB` (abstract) + `UserDB`, `CampaignDB`, `VolunteerActivityDB`, `SupportDB`, `FinanceDB`.
-- **Security**: `AuthSecurityService` (BCrypt, JWT, TOTP OTP) + `SecurityFilter` + `@PreAuthorize` RBAC trên từng Controller.
-- **External Subsystems**: `IPaymentSystem` -> `PaymentSystem` (HMAC-SHA256 + VietQR), `INotificationSystem` -> `NotificationSystem` + `NotificationQueue` + `NotificationWorker` (`@Async`) + `RetryJob` (`@Scheduled`).
-- **14 Controllers (6 gói `application/*`)**: `SignUpController`, `SignInController`, `CampaignLookupController`, `DonationController`, `VolunteerController`, `RegisterSupportController`, `ListSupportRequestsController`, `SupportHistoryController`, `UserManagementController`, `CampaignController`, `ReviewSupportController`, `NotifyReviewResultController`, `FinancialReportController`, `IncomeExpenseAggregationController`.
-- **23 Presentation Forms (`frontend/src/features/*`)**: Đủ 23 màn hình theo `Identify Design Elements.docx` + Design System [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+Khi Backend khởi động lần đầu, `DataSeeder` tự động băm mật khẩu **`MatKhau123`** bằng BCrypt cho cả 5 tài khoản:
+
+| Vai trò (`role`) | Username | Mật khẩu | Mã OTP (2FA) | Ghi chú |
+| :--- | :--- | :--- | :--- | :--- |
+| **Nhà hảo tâm** (`DONOR`) | `nhahaotam` | `MatKhau123` | Không cần | Tra cứu CD, quyên góp QR, xem lịch sử |
+| **Tình nguyện viên** (`VOLUNTEER`) | `tinhnguyenvien` | `MatKhau123` | Không cần | ĐK tình nguyện, theo dõi đơn, lịch sử tham gia |
+| **Người thụ hưởng** (`BENEFICIARY`) | `nguoithuhuong` | `MatKhau123` | Không cần | Gửi hồ sơ hỗ trợ, theo dõi trạng thái, chứng từ |
+| **Quản trị viên** (`ADMIN`) | `admin` | `MatKhau123` | `123456` | Quản lý user/CD, duyệt đơn TNV & hồ sơ hỗ trợ |
+| **Nhân viên kế toán** (`ACCOUNTANT`) | `ketoan` | `MatKhau123` | `123456` | Tổng hợp thu–chi, lập & xuất CSV báo cáo |
+
+---
+
+## 4. Cấu trúc thư mục & Ánh xạ thiết kế OOAD
+
+```text
+charity-support-system/
+├── docker-compose.yml                    # MySQL 8 + Mailpit + Adminer
+├── docs/DESIGN_SYSTEM.md                 # Quy chuẩn màu, font, component dùng chung
+├── .editorconfig & .gitattributes        # Chuẩn UTF-8 & xuống dòng LF (tránh conflict Windows/macOS)
+│
+├── backend/src/main/
+│   ├── resources/
+│   │   ├── application.yml               # Cấu hình chung (JWT, SMTP, CORS)
+│   │   ├── application-dev.yml           # Profile MySQL Docker
+│   │   ├── application-h2.yml            # Profile H2 in-memory (không cần Docker)
+│   │   └── db/migration/
+│   │       ├── V1__init_schema.sql       # 16 bảng chuẩn hóa từ Database design.docx
+│   │       └── V2__seed_data.sql         # Dữ liệu mẫu khởi tạo
+│   └── java/com/ooad/charity/
+│       ├── config/                       # SecurityConfig, OpenApiConfig, DataSeeder
+│       ├── common/                       # ApiResponse, BusinessException, GlobalExceptionHandler, AuditLogger
+│       ├── security/                     # [Business Services::Security] AuthSecurityService, SecurityFilter
+│       ├── domain/                       # [Business Services::Domain] 14 JPA Entities (5 gói con)
+│       │   ├── user/                     # Account, SignInSession, Volunteer, Beneficiary, Notification
+│       │   ├── campaign/                 # Campaign, Donation, PaymentTransaction
+│       │   ├── volunteeractivity/        # VolunteerRegistration, VolunteerParticipation
+│       │   ├── support/                  # SupportRequest, SupportReceipt
+│       │   └── finance/                  # Expense, FinancialReport
+│       ├── persistence/                  # [Business Services::Persistence]
+│       │   ├── DB.java                   # Lớp trừu tượng CRUD (create, retrieve, update, delete)
+│       │   ├── UserDB.java, CampaignDB.java, VolunteerActivityDB.java, SupportDB.java, FinanceDB.java
+│       │   └── repo/                     # 12 Spring Data JPA Repositories
+│       ├── external/                     # [ExternalSystemInterfaces + 2 Subsystems]
+│       │   ├── interfaces/               # IPaymentSystem, INotificationSystem
+│       │   ├── payment/                  # PaymentSystem (VietQR + HMAC-SHA256)
+│       │   └── notification/             # NotificationSystem (SMTP), NotificationQueue, NotificationWorker (@Async), RetryJob (@Scheduled)
+│       ├── utilities/                    # ReportExportService (xuất CSV UTF-8 BOM)
+│       └── application/                  # [Application Layer] 6 gói hoạt động / 14 Controllers
+│           ├── useractivities/           # SignUpController, SignInController, CampaignLookupController
+│           ├── donoractivities/          # DonationController
+│           ├── volunteeractivities/      # VolunteerController
+│           ├── beneficiaryactivities/    # RegisterSupportController, ListSupportRequestsController, SupportHistoryController
+│           ├── adminactivities/          # UserManagementController, CampaignController, ReviewSupportController, NotifyReviewResultController
+│           └── accountantactivities/     # FinancialReportController, IncomeExpenseAggregationController
+│
+└── frontend/src/
+    ├── App.tsx                           # Gom route từ 6 phân hệ (KHÔNG sửa trực tiếp)
+    ├── api/restHttpsClient.ts            # Lớp RestHttpsClient (Axios + tự gắn Bearer JWT)
+    ├── context/AppStoreContext.tsx       # Store dữ liệu demo hiện tại (thay dần bằng API thật theo từng mảng)
+    ├── components/                       # Layout, StatusBadge, ToastContainer
+    ├── types/domain.ts                   # Interface TypeScript khớp 14 Entities
+    └── features/                         # 23 Presentation Forms chia theo 6 phân hệ độc lập
+        ├── auth/                         # SignInForm, SignUpForm, ForgotPasswordForm + auth.routes.tsx
+        ├── campaigns/                    # CampaignListForm, CampaignSearchForm, CampaignDetailForm + campaigns.routes.tsx
+        ├── donor/                        # DonationForm, PaymentQrCode, DonationPaymentForm, DonationHistoryForm, DonationDetailForm + donor.routes.tsx
+        ├── volunteer/                    # VolunteerRegistrationForm, RegisteredCampaignListForm, ParticipationHistoryForm + volunteer.routes.tsx
+        ├── beneficiary/                  # SupportRequestForm, SupportRequestListForm, SupportHistoryForm + beneficiary.routes.tsx
+        ├── admin/                        # UserManagementForm, UserEditForm, CampaignManagementForm, CampaignEditorForm, VolunteerReviewForm, SupportReviewForm + admin.routes.tsx
+        └── accountant/                   # FinancialReportForm + accountant.routes.tsx
+```
+
+---
+
+## 5. Phân chia 5 mảng việc độc lập cho 5 thành viên
+
+Mỗi thành viên chọn **1 mảng**, tạo đúng **1 nhánh Git riêng** từ `develop`, và hoàn thiện cả **Backend (nghiệp vụ chi tiết + unit/integration test)** lẫn **Frontend (tạo `api/<module>.api.ts` nối API thật vào các Form của mảng mình)**.
+
+| Mảng | Tên nhánh Git | Use Cases | Backend phụ trách (`backend/...`) | Frontend phụ trách (`frontend/src/...`) | Việc cần hoàn thiện thêm |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Mảng 1: Xác thực & Bảo mật** | `feat/auth` | **2.1, 2.2, 2.3** | `application/useractivities/{SignUpController, SignInController}`<br>`security/{AuthSecurityService, SecurityFilter}` | `api/auth.api.ts`<br>`features/auth/*` *(3 Forms)* | Bổ sung API Quên mật khẩu (UC 2.3 gửi OTP qua `NotificationSystem`), kiểm tra session hết hạn sau 30p không hoạt động, nối 3 form Auth với API thật. |
+| **Mảng 2: Chiến dịch & Quản trị User** | `feat/campaign` | **2.4, 2.13, 2.16** | `application/useractivities/CampaignLookupController`<br>`application/adminactivities/{UserManagementController, CampaignController}` | `api/campaign.api.ts`, `api/admin-users.api.ts`<br>`features/campaigns/*`, `features/admin/{User*, Campaign*}` *(7 Forms)* | Bổ sung tìm kiếm/lọc user theo role & status, kiểm tra ràng buộc ngày bắt đầu/kết thúc & hạn mức chiến dịch, nối 7 form với API thật. |
+| **Mảng 3: Quyên góp & Thanh toán QR** | `feat/donation` | **2.5, 2.6, 2.18** | `application/donoractivities/DonationController`<br>`external/payment/PaymentSystem` | `api/donation.api.ts`<br>`features/donor/*` *(4 Forms + QR)* | Bổ sung xác thực chữ ký HMAC-SHA256 trên Webhook, tác vụ `RetryJob` cho giao dịch `PENDING_RETRY`, API xem chi tiết chứng từ (`DonationDetailForm`), test khóa lạc quan `@Version` khi quyên góp đồng thời. |
+| **Mảng 4: Tình nguyện viên & Thông báo** | `feat/volunteer-noti` | **2.7, 2.8, 2.9, 2.15, 2.19** | `application/volunteeractivities/VolunteerController`<br>`application/adminactivities/NotifyReviewResultController`<br>`external/notification/*` | `api/volunteer.api.ts`, `api/notification.api.ts`<br>`features/volunteer/*`, `features/admin/VolunteerReviewForm` *(4 Forms)* | Trả kèm tên chiến dịch & thông tin TNV (DTO), kiểm tra gửi email thực tế qua **Mailpit** (`:8025`), thêm API đánh dấu hoàn thành tham gia (UC 2.9), nối 4 form với API thật. |
+| **Mảng 5: Người thụ hưởng & Báo cáo tài chính** | `feat/support-finance` | **2.10, 2.11, 2.12, 2.14, 2.17, 2.20** | `application/beneficiaryactivities/*`<br>`application/adminactivities/ReviewSupportController`<br>`application/accountantactivities/*`<br>`utilities/ReportExportService` | `api/support.api.ts`, `api/finance.api.ts`<br>`features/beneficiary/*`, `features/admin/SupportReviewForm`, `features/accountant/*` *(5 Forms)* | Lọc tổng hợp thu–chi chính xác theo `fromDate`/`toDate`, lưu liên kết bảng `financial_report_donation` & `financial_report_expense`, nối 5 form và nút tải CSV từ Backend thật. |
+
+> **Lưu ý điểm chạm duy nhất giữa Mảng 4 & Mảng 5**: `ReviewSupportController` (Mảng 5) chỉ gọi `notificationQueue.enqueueReviewResult(...)` đã có sẵn từ Phase 0 — không cần đợi Mảng 4 sửa xong `NotificationWorker`.
+
+---
+
+## 6. Danh sách REST API Endpoints hiện có
+
+Tất cả endpoint đều trả về cấu trúc thống nhất `ApiResponse<T>`:
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": { ... },
+  "timestamp": "2026-12-09T22:00:00"
+}
+```
+
+| Nhóm | Method & Endpoint | Quyền (`@PreAuthorize`) | Use Case |
+| :--- | :--- | :--- | :--- |
+| **Auth** | `POST /api/auth/signup` | Public | UC 2.2 Đăng ký |
+| **Auth** | `POST /api/auth/signin` | Public | UC 2.1 Đăng nhập (trả JWT + yêu cầu OTP nếu Admin/Kế toán) |
+| **Campaign** | `GET /api/campaigns?keyword=&category=&status=` | Public | UC 2.4 Tra cứu & tìm kiếm chiến dịch |
+| **Campaign** | `GET /api/campaigns/{campaignId}` | Public | UC 2.4 Xem chi tiết chiến dịch |
+| **Donor** | `POST /api/donations` | `DONOR` | UC 2.5 Khởi tạo quyên góp + chuỗi QR |
+| **Donor** | `POST /api/payments/webhook/callback` | Public (HMAC) | UC 2.18 Webhook đối soát ACID + Idempotency |
+| **Donor** | `GET /api/donations/my-history` | `DONOR` | UC 2.6 Lịch sử quyên góp |
+| **Volunteer** | `POST /api/volunteers/registrations` | `VOLUNTEER` | UC 2.7 Đăng ký tham gia chiến dịch |
+| **Volunteer** | `GET /api/volunteers/registrations/my` | `VOLUNTEER` | UC 2.8 DS chiến dịch đã đăng ký |
+| **Volunteer** | `GET /api/volunteers/participations/my` | `VOLUNTEER` | UC 2.9 Lịch sử tham gia |
+| **Volunteer** | `GET /api/volunteers/registrations/pending` | `ADMIN` | UC 2.15 DS đơn tình nguyện chờ duyệt |
+| **Volunteer** | `POST /api/volunteers/registrations/{id}/review` | `ADMIN` | UC 2.15 + 2.19 Duyệt/Từ chối đơn TNV + gửi thông báo |
+| **Support** | `POST /api/support/requests` | `BENEFICIARY` | UC 2.10 Nộp hồ sơ nhận hỗ trợ |
+| **Support** | `GET /api/support/requests/my` | `BENEFICIARY` | UC 2.11 DS hồ sơ hỗ trợ đã gửi |
+| **Support** | `GET /api/support/history/my` | `BENEFICIARY` | UC 2.12 Lịch sử chứng từ nhận hỗ trợ |
+| **Admin** | `GET /api/admin/users` • `PUT /api/admin/users/{id}` • `POST /api/admin/users/{id}/toggle-lock` | `ADMIN` | UC 2.13 Quản lý người dùng |
+| **Admin** | `POST /api/admin/campaigns` • `PUT /api/admin/campaigns/{id}` • `POST /api/admin/campaigns/{id}/close` | `ADMIN` | UC 2.16 Quản lý chiến dịch |
+| **Admin** | `GET /api/admin/support-requests/pending` • `POST /api/admin/support-requests/{id}/review` | `ADMIN` | UC 2.14 + 2.19 Duyệt hồ sơ hỗ trợ + gửi thông báo |
+| **Notification** | `GET /api/notifications/my` | Authenticated | UC 2.19 Hộp thư thông báo của người dùng |
+| **Finance** | `GET /api/finance/aggregation?campaignId=` • `POST /api/finance/aggregation/expenses` | `ACCOUNTANT` | UC 2.20 Tổng hợp thu chi & ghi nhận khoản chi |
+| **Finance** | `GET /api/finance/reports` • `POST /api/finance/reports` • `GET /api/finance/reports/{id}/export` | `ACCOUNTANT` | UC 2.17 Lập & xuất CSV báo cáo tài chính |
+
+---
+
+## 7. Hướng dẫn nối Frontend với API Backend thật
+
+Tạo file `frontend/src/api/<ten-mang>.api.ts` riêng cho mảng của bạn và dùng sẵn `restHttpsClient` (đã tự động gắn header `Authorization: Bearer <token>` từ `localStorage`):
+
+```ts
+// Ví dụ: frontend/src/api/campaign.api.ts
+import { restHttpsClient } from './restHttpsClient';
+import { Campaign } from '../types/domain';
+
+interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
+export const campaignApi = {
+  search: (params?: { keyword?: string; category?: string; status?: string }) =>
+    restHttpsClient.get<ApiResponse<Campaign[]>>('/campaigns', { params }),
+
+  getDetail: (campaignId: string) =>
+    restHttpsClient.get<ApiResponse<Campaign>>(`/campaigns/${campaignId}`),
+};
+```
+
+> Lưu ý: Khi đăng nhập bằng `POST /api/auth/signin`, lưu `res.data.accessToken` vào `localStorage.setItem('charity_jwt_token', token)` để mọi request tiếp theo tự động đính kèm JWT.
+
+---
+
+## 8. Quy trình Git & Quy tắc tránh Conflict
+
+### Mô hình nhánh
+- `main`: Bản ổn định để nộp bài / demo giảng viên (chỉ merge từ `develop` sau khi test xong).
+- `develop`: Nhánh tích hợp chung của cả 5 thành viên.
+- `feat/<mang>`: Nhánh làm việc riêng của từng người (`feat/auth`, `feat/campaign`, `feat/donation`, `feat/volunteer-noti`, `feat/support-finance`).
+
+### 6 Quy tắc vàng chống Conflict
+1. **KHÔNG tự ý sửa các file lõi dùng chung trên nhánh feature**:
+   - Backend: `pom.xml`, `application.yml`, `SecurityConfig.java`, `V1__init_schema.sql`, `V2__seed_data.sql`.
+   - Frontend: `package.json`, `App.tsx`, `Layout.tsx`, `types/domain.ts`.
+   - *Nếu cần thêm thư viện hoặc sửa file lõi*: nhắn lên nhóm chat để mở 1 PR nhỏ riêng chỉ sửa đúng file đó vào `develop`, sau đó cả nhóm `git pull`.
+2. **Phân quyền trực tiếp trên Controller bằng `@PreAuthorize`**: Không sửa `SecurityConfig.java`.
+3. **Thêm/sửa màn hình trong file route riêng**: Chỉ sửa `features/<mang>/<mang>.routes.tsx`, không sửa `App.tsx`.
+4. **Cần thêm cột/bảng DB thì tạo file Flyway mới**: Tạo `V3__mo_ta_ngan.sql` (tuyệt đối không sửa file `V1` hay `V2` đã chạy vì Flyway sẽ báo lỗi checksum).
+5. **Chỉ sửa code trong thư mục thuộc mảng của mình**: Luôn chạy `git status` kiểm tra trước khi `git commit`.
+6. **Commit nhỏ, tạo Pull Request sớm (2 ngày/lần)**: Nhờ 1 thành viên bất kỳ kiểm tra nhanh không lỗi build rồi merge vào `develop`.
+
+### 5 lệnh Git chuẩn mỗi buổi code
+```powershell
+# 1. Cập nhật nhánh develop mới nhất trước khi code
+git checkout develop
+git pull origin develop
+
+# 2. Tạo nhánh lần đầu (hoặc chuyển sang nhánh của bạn) và rebase theo develop
+git checkout -b feat/campaign      # chỉ dùng -b ở lần đầu tiên
+# Các lần sau:
+# git checkout feat/campaign
+# git rebase develop
+
+# 3. Kiểm tra file mình vừa sửa (đảm bảo không đụng file người khác)
+git status
+
+# 4. Commit theo chuẩn Conventional Commits (feat / fix / docs / refactor / test)
+git add .
+git commit -m "feat(campaign): connect CampaignListForm to GET /api/campaigns"
+
+# 5. Đẩy lên GitHub và tạo Pull Request vào nhánh develop (KHÔNG push thẳng vào main/develop)
+git push -u origin feat/campaign
+```
+
+---
+
+## 9. Quy chuẩn giao diện (Design System)
+
+Đọc đầy đủ tại [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md). Tóm tắt nhanh cho cả nhóm giữ đồng bộ UI:
+- **Màu chủ đạo**: Primary `#0891B2` (`primary-600`), CTA Quyên góp `#F97316` (`cta-500`), Nền `#F8FAFC` (`bg-slate-50`), Card `#FFFFFF`.
+- **Font chữ**: Tiêu đề `Be Vietnam Pro` (`font-heading`), nội dung `Noto Sans`, **bắt buộc dùng class `tabular-nums`** cho mọi ô số tiền VND & bảng thu chi để các chữ số thẳng hàng.
+- **Icon**: Dùng đồng nhất thư viện `lucide-react` — **không dùng emoji làm icon**.
+- **Trạng thái**: Dùng sẵn component `<StatusBadge status={...} />` (`OPEN`, `CLOSED`, `PENDING`, `APPROVED`, `REJECTED`, `SUCCESS`, `PENDING_RETRY`, `LOCKED`...).
+
+---
+
+## 10. Xử lý lỗi thường gặp (Troubleshooting)
+
+1. **Lỗi Flyway `Validate failed: Migrations have failed validation (checksum mismatch)`**:
+   - Nguyên nhân: Lỡ sửa file `V1__init_schema.sql` hoặc `V2__seed_data.sql` sau khi MySQL đã tạo bảng.
+   - Cách xử lý (khi dev local): Reset volume Docker bằng `docker compose down -v` rồi `docker compose up -d` và chạy lại Backend.
+2. **Máy không cài Docker hoặc Docker nặng**:
+   - Chạy Backend với profile `h2`: `mvn spring-boot:run -Dspring-boot.run.profiles=h2` (hoặc đặt Active profiles = `h2` trong IntelliJ).
+3. **Lỗi cổng bị chiếm (`Port 8080 / 3306 / 5173 already in use`)**:
+   - Nếu máy đã cài MySQL Workbench/XAMPP chạy sẵn port `3306`: tắt dịch vụ MySQL cũ hoặc đổi port ngoài trong `docker-compose.yml` thành `"3307:3306"` và cập nhật `application-dev.yml`.
+4. **Frontend gọi `/api/...` bị lỗi 401/403**:
+   - Kiểm tra đã đăng nhập đúng vai trò yêu cầu của endpoint đó chưa (xem bảng ở Mục 6) và kiểm tra `localStorage.getItem('charity_jwt_token')`.
+5. **Lỗi `npm run build` hoặc TypeScript đỏ gạch**:
+   - Chạy `cd frontend && npm run build` trước khi push PR để đảm bảo 0 lỗi TypeScript.
