@@ -4,8 +4,8 @@
 - **Tóm tắt nội dung đã làm**:
   - 
 
-## Checklist chống Conflict trước khi Merge vào `develop`
-- [ ] Đã chạy `git pull origin develop` / `git rebase develop` trước khi push
+## Checklist chống Conflict trước khi Merge vào `main`
+- [ ] Đã chạy `git pull origin main` / `git rebase main` trước khi push
 - [ ] Đã kiểm tra `git status` — **không sửa nhầm** các file lõi (`pom.xml`, `package.json`, `SecurityConfig.java`, `App.tsx`, `V1__init_schema.sql`)
 - [ ] Frontend build không lỗi TypeScript (`cd frontend && npm run build`)
 - [ ] Backend compile/test ổn định (nếu có sửa Java)

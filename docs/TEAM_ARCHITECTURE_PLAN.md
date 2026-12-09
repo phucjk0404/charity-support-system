@@ -141,7 +141,7 @@ charity-support-system/
 - Tạo sẵn `V1__init_schema.sql` (16 bảng từ ERD) + `V2__seed_data.sql` (5 tài khoản mẫu cho 5 vai trò + vài chiến dịch mẫu).
 - Tạo sẵn **14 lớp Entity**, **5 khung DAO (`UserDB`, `CampaignDB`, `VolunteerActivityDB`, `SupportDB`, `FinanceDB`)**, `GlobalExceptionHandler`, `SecurityFilter` + `AuthSecurityService` (JWT), interface `IPaymentSystem`, `INotificationSystem`, `NotificationQueue`.
 - Tạo sẵn khung Frontend (`Layout`, `Navbar`, `Sidebar`, `AuthContext`, `restHttpsClient.ts`, `App.tsx` gom sẵn 6 file `*.routes.tsx` rỗng).
-- Đẩy lên nhánh `develop` -> **từ lúc này cả 5 người chỉ việc `git pull` và code trong thư mục của mảng mình chọn!**
+- Đẩy lên nhánh `main` -> **từ lúc này cả 5 người chỉ việc `git pull` và code trong thư mục của mảng mình chọn!**
 
 ### 5 Mảng việc độc lập (5 thành viên chia nhau, mỗi người 1 mảng)
 
@@ -154,41 +154,39 @@ charity-support-system/
 | **Mảng 5** | **Người thụ hưởng & Báo cáo tài chính**<br>*(Support + Finance + Export)* | **2.10** Đăng ký nhận hỗ trợ<br>**2.11** Xem DS ĐK hỗ trợ<br>**2.12** Xem lịch sử nhận HT<br>**2.14** Duyệt hồ sơ hỗ trợ<br>**2.17** Lập báo cáo tài chính<br>**2.20** Tổng hợp dữ liệu thu chi | `SupportDB`, `FinanceDB`, `ReportExportService`<br>`RegisterSupportController`, `ListSupportRequestsController`, `SupportHistoryController`, `ReviewSupportController`, `FinancialReportController`, `IncomeExpenseAggregationController` | `SupportRequestForm`, `SupportRequestListForm`, `SupportHistoryForm`, `SupportReviewForm`, `FinancialReportForm` *(5 Forms)* |
 
 ### Lộ trình 3 bước phối hợp nhẹ nhàng
-1. **Bước 1 — Dựng khung Phase 0 (Ngày 1–2)**: Bạn dựng xong khung chung + đẩy lên `develop`. 4 bạn còn lại trong lúc này cài sẵn môi trường (JDK 21, Node 20, Docker/MySQL) và nhận mảng việc.
+1. **Bước 1 — Dựng khung Phase 0 (Ngày 1–2)**: Bạn dựng xong khung chung + đẩy lên `main`. 4 bạn còn lại trong lúc này cài sẵn môi trường (JDK 21, Node 20, Docker/MySQL) và nhận mảng việc.
 2. **Bước 2 — 5 người code song song (Ngày 3–8)**:
-   - Mỗi người tạo 1 nhánh riêng theo mảng mình nhận (`feat/auth`, `feat/campaign`, `feat/donation`, `feat/volunteer`, `feat/support-finance`) và code độc lập.
+   - Mỗi người tạo 1 nhánh riêng theo mảng mình nhận (`feat/auth`, `feat/campaign`, `feat/donation`, `feat/volunteer-noti`, `feat/support-finance`) từ `main` và code độc lập.
    - **Điểm chạm duy nhất giữa Mảng 5 (UC 2.14) và Mảng 4 (UC 2.19)**: Đã có sẵn interface `NotificationQueue.enqueueReviewResult(accountId, title, content)` từ Phase 0, nên người làm Mảng 5 cứ gọi thẳng mà không cần đợi người làm Mảng 4 xong.
-3. **Bước 3 — Ghép & Demo (Ngày 9–11)**: Cả nhóm merge vào `develop`, chạy thử luồng liên hoàn 5 vai trò (tạo chiến dịch -> quyên góp -> đăng ký TNV/hỗ trợ -> Admin duyệt -> xem email trên Mailpit -> Kế toán xuất báo cáo) rồi chụp ảnh đưa vào `Demo Program.docx`.
+3. **Bước 3 — Ghép & Demo (Ngày 9–11)**: Cả nhóm merge PR vào `main` (chờ CI xanh), chạy thử luồng liên hoàn 5 vai trò (tạo chiến dịch -> quyên góp -> đăng ký TNV/hỗ trợ -> Admin duyệt -> xem email trên Mailpit -> Kế toán xuất báo cáo) rồi chụp ảnh đưa vào `Demo Program.docx`.
 
 ---
 
 ## 3. Cách Commit & Làm Việc Git KHÔNG Bị Conflict
 
-### 3.1. Mô hình nhánh đơn giản (3 tầng)
+### 3.1. Mô hình nhánh đơn giản (GitHub Flow — 2 tầng)
 
 ```mermaid
 flowchart LR
-    M["main (Bản ổn định để nộp/demo)"]
-    D["develop (Nhánh tích hợp chung)"]
+    M["main (Nhánh chính duy nhất — luôn xanh CI)"]
     F1["feat/auth"]
     F2["feat/campaign"]
     F3["feat/donation"]
     F4["feat/volunteer-noti"]
     F5["feat/support-finance"]
 
-    F1 -->|"Pull Request"| D
-    F2 -->|"Pull Request"| D
-    F3 -->|"Pull Request"| D
-    F4 -->|"Pull Request"| D
-    F5 -->|"Pull Request"| D
-    D -->|"Merge khi test xong"| M
+    F1 -->|"Pull Request + CI"| M
+    F2 -->|"Pull Request + CI"| M
+    F3 -->|"Pull Request + CI"| M
+    F4 -->|"Pull Request + CI"| M
+    F5 -->|"Pull Request + CI"| M
 ```
 
 ### 3.2. 6 Quy Tắc Vàng Chống Conflict (Giảm 95% khả năng xung đột)
 
 1. **Đóng băng file dùng chung sau Phase 0**:
    - Các file hay conflict nhất là: `pom.xml`, `package.json`, `application.yml`, `SecurityConfig.java`, `App.tsx`, `V1__init_schema.sql`.
-   - Bạn cài sẵn đủ thư viện cần thiết cho cả 5 mảng ngay ở Phase 0. Sau đó **không ai tự ý sửa các file này trên nhánh feature**; nếu ai thật sự cần thêm thư viện -> nhắn lên nhóm chat, bạn (hoặc người đó) mở 1 PR nhỏ riêng chỉ thêm đúng thư viện vào `develop` rồi cả nhóm `git pull`.
+   - Bạn cài sẵn đủ thư viện cần thiết cho cả 5 mảng ngay ở Phase 0. Sau đó **không ai tự ý sửa các file này trên nhánh feature**; nếu ai thật sự cần thêm thư viện -> nhắn lên nhóm chat, mở 1 PR nhỏ riêng chỉ thêm đúng thư viện vào `main` rồi cả nhóm `git pull`.
 2. **Phân quyền bằng Annotation `@PreAuthorize` thay vì sửa `SecurityConfig.java`**:
    - Nhờ bật `@EnableMethodSecurity`, mỗi người tự ghi `@PreAuthorize("hasRole('ADMIN')")` hoặc `@PreAuthorize("hasAnyRole('DONOR','VOLUNTEER')")` ngay trên Controller của mình. Không bao giờ 2 người cùng sửa 1 dòng trong `SecurityConfig.java`.
 3. **Tách file Route và API trên Frontend theo module**:
@@ -210,18 +208,18 @@ flowchart LR
 5. **Ép chuẩn xuống dòng LF bằng `.gitattributes`**:
    - Windows mặc định dùng `CRLF`, macOS dùng `LF` -> rất hay báo conflict toàn bộ file dù chỉ sửa 1 dòng. Thêm `.gitattributes` ngay từ commit đầu tiên sẽ triệt tiêu hoàn toàn lỗi này.
 6. **Commit nhỏ, PR sớm (2 ngày/lần)**:
-   - Đừng ôm code 1 tuần mới push. Xong 1 Use Case (hoặc xong phần Backend của 1 UC) là tạo Pull Request merge vào `develop` ngay; 1 thành viên bất kỳ kiểm tra nhanh không lỗi build là bấm Merge.
+   - Đừng ôm code 1 tuần mới push. Xong 1 Use Case (hoặc xong phần Backend của 1 UC) là tạo Pull Request merge vào `main` ngay khi 2 dấu tích xanh CI pass.
 
 ### 3.3. Quy trình 5 lệnh Git hằng ngày cho từng thành viên
 
 ```powershell
-# 1. Trước khi bắt đầu code mỗi buổi: cập nhật nhánh develop mới nhất
-git checkout develop
-git pull origin develop
+# 1. Trước khi bắt đầu code mỗi buổi: cập nhật nhánh main mới nhất
+git checkout main
+git pull origin main
 
-# 2. Chuyển sang nhánh của mình và ghép cập nhật mới từ develop (tránh conflict muộn)
+# 2. Chuyển sang nhánh của mình và ghép cập nhật mới từ main (tránh conflict muộn)
 git checkout feat/campaign
-git rebase develop
+git rebase main
 
 # 3. Code xong 1 phần nhỏ -> kiểm tra file thay đổi (CHẮC CHẮN không lỡ sửa file của người khác)
 git status
@@ -230,12 +228,12 @@ git status
 git add .
 git commit -m "feat(campaign): implement UC 2.16 create and close campaign API"
 
-# 5. Đẩy lên GitHub và tạo Pull Request vào nhánh develop (KHÔNG push thẳng vào main/develop)
+# 5. Đẩy lên GitHub và tạo Pull Request vào nhánh main (KHÔNG push thẳng vào main)
 git push origin feat/campaign
 ```
 
 > [!TIP]
-> **Bật Branch Protection trên GitHub** cho `main` và `develop` (chặn direct push, yêu cầu ít nhất 1 người Approve PR). Như vậy không ai lỡ tay ghi đè code của cả nhóm.
+> **Kết hợp GitHub Actions CI + Squash Merge**: Mỗi PR vào `main` chỉ bấm **Squash and merge** sau khi thấy cả 2 dấu tích xanh (`Frontend` & `Backend`).
 
 ---
 

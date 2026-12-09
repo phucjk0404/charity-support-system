@@ -44,9 +44,9 @@
 
 ## 2. Hướng dẫn chạy Project từ đầu (Live Reload — Vừa sửa vừa xem)
 
-### Bước 0: Clone code nhánh `develop`
+### Bước 0: Clone code nhánh `main`
 ```powershell
-git clone -b develop https://github.com/phucjk0404/charity-support-system.git
+git clone https://github.com/phucjk0404/charity-support-system.git
 cd charity-support-system
 ```
 
@@ -174,7 +174,7 @@ charity-support-system/
 
 ## 5. Phân chia 5 mảng việc độc lập cho 5 thành viên
 
-Mỗi thành viên chọn **1 mảng**, tạo đúng **1 nhánh Git riêng** từ `develop`, và hoàn thiện cả **Backend (nghiệp vụ chi tiết + unit/integration test)** lẫn **Frontend (tạo `api/<module>.api.ts` nối API thật vào các Form của mảng mình)**.
+Mỗi thành viên chọn **1 mảng**, tạo đúng **1 nhánh Git riêng** từ `main`, và hoàn thiện cả **Backend (nghiệp vụ chi tiết + unit/integration test)** lẫn **Frontend (tạo `api/<module>.api.ts` nối API thật vào các Form của mảng mình)**.
 
 | Mảng | Tên nhánh Git | Use Cases | Backend phụ trách (`backend/...`) | Frontend phụ trách (`frontend/src/...`) | Việc cần hoàn thiện thêm |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -256,33 +256,32 @@ export const campaignApi = {
 
 ## 8. Quy trình Git & Quy tắc tránh Conflict
 
-### Mô hình nhánh
-- `main`: Bản ổn định để nộp bài / demo giảng viên (chỉ merge từ `develop` sau khi test xong).
-- `develop`: Nhánh tích hợp chung của cả 5 thành viên.
-- `feat/<mang>`: Nhánh làm việc riêng của từng người (`feat/auth`, `feat/campaign`, `feat/donation`, `feat/volunteer-noti`, `feat/support-finance`).
+### Mô hình nhánh (GitHub Flow — 2 tầng siêu gọn)
+- `main`: Nhánh chính duy nhất của cả nhóm (được bảo vệ bởi GitHub Actions CI tự check build Frontend + test Backend).
+- `feat/<mang>`: Nhánh làm việc riêng của từng thành viên (`feat/auth`, `feat/campaign`, `feat/donation`, `feat/volunteer-noti`, `feat/support-finance`).
 
 ### 6 Quy tắc vàng chống Conflict
 1. **KHÔNG tự ý sửa các file lõi dùng chung trên nhánh feature**:
    - Backend: `pom.xml`, `application.yml`, `SecurityConfig.java`, `V1__init_schema.sql`, `V2__seed_data.sql`.
    - Frontend: `package.json`, `App.tsx`, `Layout.tsx`, `types/domain.ts`.
-   - *Nếu cần thêm thư viện hoặc sửa file lõi*: nhắn lên nhóm chat để mở 1 PR nhỏ riêng chỉ sửa đúng file đó vào `develop`, sau đó cả nhóm `git pull`.
+   - *Nếu cần thêm thư viện hoặc sửa file lõi*: nhắn lên nhóm chat để mở 1 PR nhỏ riêng chỉ sửa đúng file đó vào `main`, sau đó cả nhóm `git pull`.
 2. **Phân quyền trực tiếp trên Controller bằng `@PreAuthorize`**: Không sửa `SecurityConfig.java`.
 3. **Thêm/sửa màn hình trong file route riêng**: Chỉ sửa `features/<mang>/<mang>.routes.tsx`, không sửa `App.tsx`.
 4. **Cần thêm cột/bảng DB thì tạo file Flyway mới**: Tạo `V3__mo_ta_ngan.sql` (tuyệt đối không sửa file `V1` hay `V2` đã chạy vì Flyway sẽ báo lỗi checksum).
 5. **Chỉ sửa code trong thư mục thuộc mảng của mình**: Luôn chạy `git status` kiểm tra trước khi `git commit`.
-6. **Commit nhỏ, tạo Pull Request sớm (2 ngày/lần)**: Nhờ 1 thành viên bất kỳ kiểm tra nhanh không lỗi build rồi merge vào `develop`.
+6. **Commit nhỏ, tạo Pull Request sớm (2 ngày/lần)**: Tạo PR vào `main`, chờ 2 dấu tích xanh CI (Frontend + Backend) rồi bấm **Squash and merge**.
 
 ### 5 lệnh Git chuẩn mỗi buổi code
 ```powershell
-# 1. Cập nhật nhánh develop mới nhất trước khi code
-git checkout develop
-git pull origin develop
+# 1. Cập nhật nhánh main mới nhất trước khi code
+git checkout main
+git pull origin main
 
-# 2. Tạo nhánh lần đầu (hoặc chuyển sang nhánh của bạn) và rebase theo develop
+# 2. Tạo nhánh lần đầu (hoặc chuyển sang nhánh của bạn) và rebase theo main
 git checkout -b feat/campaign      # chỉ dùng -b ở lần đầu tiên
 # Các lần sau:
 # git checkout feat/campaign
-# git rebase develop
+# git rebase main
 
 # 3. Kiểm tra file mình vừa sửa (đảm bảo không đụng file người khác)
 git status
@@ -291,7 +290,7 @@ git status
 git add .
 git commit -m "feat(campaign): connect CampaignListForm to GET /api/campaigns"
 
-# 5. Đẩy lên GitHub và tạo Pull Request vào nhánh develop (KHÔNG push thẳng vào main/develop)
+# 5. Đẩy lên GitHub và tạo Pull Request vào nhánh main (KHÔNG push thẳng vào main)
 git push -u origin feat/campaign
 ```
 
