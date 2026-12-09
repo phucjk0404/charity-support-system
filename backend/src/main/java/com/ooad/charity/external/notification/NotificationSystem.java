@@ -3,6 +3,7 @@ package com.ooad.charity.external.notification;
 import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.domain.user.Notification;
 import com.ooad.charity.external.interfaces.INotificationSystem;
+import com.ooad.charity.persistence.repo.NotificationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.SimpleMailMessage;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
 public class NotificationSystem implements INotificationSystem {
 
     private final JavaMailSender mailSender;
+    private final NotificationRepository notificationRepository;
 
     @Override
     public boolean sendNotification(Account account, Notification notification) {
@@ -39,6 +41,8 @@ public class NotificationSystem implements INotificationSystem {
 
     @Override
     public String getDeliveryStatus(String notificationId) {
-        return "UNKNOWN";
+        return notificationRepository.findById(notificationId)
+                .map(Notification::getDeliveryStatus)
+                .orElse("NOT_FOUND");
     }
 }
