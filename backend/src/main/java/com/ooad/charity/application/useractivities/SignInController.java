@@ -1,0 +1,114 @@
+package com.ooad.charity.application.useractivities;
+
+import com.ooad.charity.common.ApiResponse;
+import com.ooad.charity.common.AuditLogger;
+import com.ooad.charity.common.BusinessException;
+import com.ooad.charity.domain.user.Account;
+import com.ooad.charity.domain.user.SignInSession;
+import com.ooad.charity.persistence.UserDB;
+import com.ooad.charity.security.AuthSecurityService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * SignInController — Application::UserActivities (UC 2.1 Đăng nhập & UC 2.3 Quên mật khẩu).
+ * Sở hữu: Mảng 1.
+ */
+@RestController
+@RequestMapping("/api/auth")
+@RequiredArgsConstructor
+public class SignInController {
+
+    private final UserDB userDB;
+    private final AuthSecurityService authSecurityService;
+    private final AuditLogger auditLogger;
+
+    @Value("${app.security.max-failed-login-attempts:5}")
+    private int maxFailedAttempts;
+
+    @Value("${app.security.lock-duration-minutes:15}")
+    private int lockDurationMinutes;
+
+    @Value("${app.security.jwt-max-age-hours:24}")
+    private int jwtMaxAgeHours;
+
+    @PostMapping("/signin")
+    @Transactional
+    public ApiResponse<Map<String, Object>> signIn(@Valid @RequestBody SignInRequest req) {
+        Account account = userDB.findByUsernameOrEmail(req.getUsername())
+                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu."));
+
+        if ("LOCKED".equalsIgnoreCase(account.getStatus())
+                || (account.getLockedUntil() != null && account.getLockedUntil().isAfter(LocalDateTime.now()))) {
+            throw new BusinessException(HttpStatus.LOCKED, "Tài khoản đang bị khóa. Vui lòng thử lại sau.");
+        }
+
+        if (!authSecurityService.verifyPassword(req.getPassword(), account.getPasswordHash())) {
+            int attempts = account.getFailedLoginAttempts() + 1;
+            account.setFailedLoginAttempts(attempts);
+            if (attempts >= maxFailedAttempts) {
+                account.setLockedUntil(LocalDateTime.now().plusMinutes(lockDurationMinutes));
+                auditLogger.log(account.getUsername(), "AUTO_LOCK_ACCOUNT", account.getAccountId(),
+                        "Sai mật khẩu " + attempts + " lần liên tiếp");
+            }
+            userDB.saveAccount(account);
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu.");
+        }
+
+        if ("ADMIN".equalsIgnoreCase(account.getRole()) || "ACCOUNTANT".equalsIgnoreCase(account.getRole())) {
+            if (req.getOtp() == null || req.getOtp().isBlank()) {
+                return ApiResponse.ok("OTP_REQUIRED", Map.of("requireOtp", true));
+            }
+            if (!authSecurityService.verifyOtp(account, req.getOtp())) {
+                throw new BusinessException(HttpStatus.UNAUTHORIZED, "Mã OTP không hợp lệ.");
+            }
+        }
+
+        account.setFailedLoginAttempts(0);
+        account.setLockedUntil(null);
+        userDB.saveAccount(account);
+
+        String sessionId = UUID.randomUUID().toString();
+        String jwt = authSecurityService.issueAccessToken(account, sessionId);
+        LocalDateTime now = LocalDateTime.now();
+
+        userDB.saveSession(SignInSession.builder()
+                .sessionId(sessionId)
+                .accountId(account.getAccountId())
+                .jwtToken(jwt)
+                .createdAt(now)
+                .lastAccessedAt(now)
+                .expiresAt(now.plusHours(jwtMaxAgeHours))
+                .active(true)
+                .build());
+
+        auditLogger.log(account.getUsername(), "SIGN_IN", account.getAccountId(), "role=" + account.getRole());
+
+        return ApiResponse.ok("Đăng nhập thành công.", Map.of(
+                "accessToken", jwt,
+                "accountId", account.getAccountId(),
+                "username", account.getUsername(),
+                "fullName", account.getFullName(),
+                "role", account.getRole()
+        ));
+    }
+
+    @Data
+    public static class SignInRequest {
+        @NotBlank
+        private String username;
+        @NotBlank
+        private String password;
+        private String otp;
+    }
+}

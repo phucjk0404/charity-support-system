@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: charity-support-backend
+  profiles:
+    active: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mail:
+    host: localhost
+    port: 1025
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+
+app:
+  security:
+    jwt-secret: "CharitySupportSystemOOADGroup5SuperSecretJwtSigningKey2026!"
+    jwt-max-age-hours: 24
+    session-idle-timeout-minutes: 30
+    max-failed-login-attempts: 5
+    lock-duration-minutes: 15
+    demo-totp-code: "123456"
+  payment:
+    hmac-secret: "CharityPaymentGatewayWebhookSecret2026"
+  cors:
+    allowed-origins: "http://localhost:5173"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
