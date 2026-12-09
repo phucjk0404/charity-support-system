@@ -132,7 +132,7 @@ class VolunteerAndNotificationIntegrationTest {
                 .andExpect(status().isConflict());
 
         // Kiểm tra Notification bất đồng bộ đã được chuyển sang SENT (UC 2.19)
-        Notification sent = awaitLatestNotification("ACC-VOL-01", "SENT");
+        Notification sent = awaitNotificationMatching("ACC-VOL-01", "đã được chấp thuận", "SENT");
         assertThat(sent).isNotNull();
         assertThat(sent.getDeliveryStatus()).isEqualTo("SENT");
         assertThat(sent.getSentAt()).isNotNull();
@@ -186,7 +186,7 @@ class VolunteerAndNotificationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reviewStatus").value("REJECTED"));
 
-        Notification failedNoti = awaitLatestNotification("ACC-VOL-01", "PENDING_RETRY");
+        Notification failedNoti = awaitNotificationMatching("ACC-VOL-01", "chưa được chấp thuận", "PENDING_RETRY");
         assertThat(failedNoti).isNotNull();
         assertThat(failedNoti.getDeliveryStatus()).isEqualTo("PENDING_RETRY");
 
@@ -195,20 +195,38 @@ class VolunteerAndNotificationIntegrationTest {
         mockMvc.perform(post("/api/notifications/" + failedNoti.getNotificationId() + "/retry"))
                 .andExpect(status().isOk());
 
-        Notification recovered = awaitLatestNotification("ACC-VOL-01", "SENT");
+        Notification recovered = awaitNotificationById(failedNoti.getNotificationId(), "SENT");
         assertThat(recovered).isNotNull();
         assertThat(recovered.getDeliveryStatus()).isEqualTo("SENT");
     }
 
-    private Notification awaitLatestNotification(String accountId, String expectedStatus) throws InterruptedException {
-        for (int i = 0; i < 50; i++) {
+    private Notification awaitNotificationMatching(
+            String accountId,
+            String titleKeyword,
+            String expectedStatus
+    ) throws InterruptedException {
+        for (int i = 0; i < 60; i++) {
             List<Notification> list = notificationRepository.findByRecipientAccountIdOrderByCreatedAtDesc(accountId);
-            if (!list.isEmpty() && expectedStatus.equals(list.get(0).getDeliveryStatus())) {
-                return list.get(0);
+            for (Notification n : list) {
+                if (n.getTitle() != null
+                        && n.getTitle().toLowerCase().contains(titleKeyword.toLowerCase())
+                        && expectedStatus.equals(n.getDeliveryStatus())) {
+                    return n;
+                }
             }
-            Thread.sleep(40);
+            Thread.sleep(50);
         }
-        List<Notification> list = notificationRepository.findByRecipientAccountIdOrderByCreatedAtDesc(accountId);
-        return list.isEmpty() ? null : list.get(0);
+        return null;
+    }
+
+    private Notification awaitNotificationById(String notificationId, String expectedStatus) throws InterruptedException {
+        for (int i = 0; i < 60; i++) {
+            Notification n = notificationRepository.findById(notificationId).orElse(null);
+            if (n != null && expectedStatus.equals(n.getDeliveryStatus())) {
+                return n;
+            }
+            Thread.sleep(50);
+        }
+        return notificationRepository.findById(notificationId).orElse(null);
     }
 }

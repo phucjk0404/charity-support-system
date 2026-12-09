@@ -3,6 +3,7 @@ package com.ooad.charity.external.notification;
 import com.ooad.charity.domain.user.Notification;
 import com.ooad.charity.external.interfaces.INotificationSystem;
 import com.ooad.charity.persistence.UserDB;
+import com.ooad.charity.persistence.repo.NotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -17,19 +18,23 @@ import java.time.LocalDateTime;
 public class NotificationWorker {
 
     private final UserDB userDB;
+    private final NotificationRepository notificationRepository;
     private final INotificationSystem notificationSystem;
 
     @Async
     public void dispatchAsync(Notification notification) {
-        userDB.getAccountById(notification.getRecipientAccountId()).ifPresent(account -> {
-            boolean sent = notificationSystem.sendNotification(account, notification);
+        Notification managed = notificationRepository.findById(notification.getNotificationId())
+                .orElse(notification);
+
+        userDB.getAccountById(managed.getRecipientAccountId()).ifPresent(account -> {
+            boolean sent = notificationSystem.sendNotification(account, managed);
             if (sent) {
-                notification.setDeliveryStatus("SENT");
-                notification.setSentAt(LocalDateTime.now());
+                managed.setDeliveryStatus("SENT");
+                managed.setSentAt(LocalDateTime.now());
             } else {
-                notification.setDeliveryStatus("PENDING_RETRY");
+                managed.setDeliveryStatus("PENDING_RETRY");
             }
-            userDB.saveNotification(notification);
+            userDB.saveNotification(managed);
         });
     }
 }
