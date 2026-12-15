@@ -6,6 +6,7 @@ import com.ooad.charity.domain.campaign.Campaign;
 import com.ooad.charity.domain.support.SupportRequest;
 import com.ooad.charity.persistence.CampaignDB;
 import com.ooad.charity.persistence.SupportDB;
+import com.ooad.charity.persistence.UserDB;
 import com.ooad.charity.utilities.FileValidationHelper;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -34,6 +35,7 @@ public class RegisterSupportController {
 
     private final SupportDB supportDB;
     private final CampaignDB campaignDB;
+    private final UserDB userDB;
     private final FileValidationHelper fileValidationHelper;
 
     @PostMapping("/requests")
@@ -55,6 +57,7 @@ public class RegisterSupportController {
         if (req.getEvidenceDocumentUrl() != null && !req.getEvidenceDocumentUrl().isBlank()) {
             fileValidationHelper.validateEvidenceReference(req.getEvidenceDocumentUrl());
         }
+        userDB.ensureBeneficiaryProfile(auth.getName());
 
         SupportRequest entity = SupportRequest.builder()
                 .requestId("SREQ-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase())

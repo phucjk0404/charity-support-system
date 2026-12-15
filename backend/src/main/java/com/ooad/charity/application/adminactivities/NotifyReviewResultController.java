@@ -4,7 +4,6 @@ import com.ooad.charity.common.ApiResponse;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.user.Notification;
 import com.ooad.charity.external.notification.NotificationQueue;
-import com.ooad.charity.external.notification.NotificationWorker;
 import com.ooad.charity.persistence.UserDB;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,7 +25,6 @@ public class NotifyReviewResultController {
 
     private final UserDB userDB;
     private final NotificationQueue notificationQueue;
-    private final NotificationWorker notificationWorker;
 
     /** Dựng nội dung thông báo kết quả xét duyệt đăng ký tình nguyện (UC 2.15 + 2.19). */
     public String buildReviewMessage(String campaignName, boolean approved, String rejectionReason) {
@@ -105,7 +103,7 @@ public class NotifyReviewResultController {
     public ApiResponse<Notification> retryNotification(@PathVariable String notificationId) {
         Notification notification = userDB.getNotificationById(notificationId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo."));
-        notificationWorker.dispatchAsync(notification);
-        return ApiResponse.ok("Đã kích hoạt gửi lại thông báo.", notification);
+        Notification requeued = notificationQueue.requeueForRetry(notification);
+        return ApiResponse.ok("Đã đưa thông báo vào hàng đợi gửi lại.", requeued);
     }
 }

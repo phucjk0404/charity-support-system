@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, XCircle, Paperclip, Mail } from 'lucide-react';
+import { CheckCircle2, XCircle, Paperclip, Mail, AlertCircle } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { formatDateTime, formatVND } from '../../utils/format';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -9,6 +9,7 @@ export const SupportReviewForm: React.FC = () => {
   const { supportRequests, campaigns, reviewSupportRequest } = useAppStore();
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [rejectError, setRejectError] = useState('');
 
   const pendingCount = supportRequests.filter((r) => r.reviewStatus === 'PENDING').length;
 
@@ -66,47 +67,72 @@ export const SupportReviewForm: React.FC = () => {
               {req.reviewStatus === 'PENDING' ? (
                 <div className="pt-3 border-t border-slate-100">
                   {rejectingId === req.requestId ? (
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        placeholder="Nhập lý do từ chối hồ sơ hỗ trợ..."
-                        className="flex-1 px-3 py-2 rounded-lg border border-red-300 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          reviewSupportRequest(
-                            req.requestId,
-                            false,
-                            reason.trim() || 'Hồ sơ cần bổ sung giấy xác nhận địa phương'
-                          );
-                          setRejectingId(null);
-                          setReason('');
-                        }}
-                        className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
-                      >
-                        Xác nhận từ chối
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRejectingId(null)}
-                        className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 cursor-pointer"
-                      >
-                        Hủy
-                      </button>
+                    <div className="space-y-2">
+                      {rejectError && (
+                        <div
+                          role="alert"
+                          className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-1.5"
+                        >
+                          <AlertCircle className="w-4 h-4 shrink-0" />
+                          <span>{rejectError}</span>
+                        </div>
+                      )}
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={reason}
+                          onChange={(e) => {
+                            setReason(e.target.value);
+                            if (rejectError) setRejectError('');
+                          }}
+                          placeholder="Bắt buộc nhập lý do từ chối hồ sơ hỗ trợ..."
+                          className="flex-1 px-3 py-2 rounded-lg border border-red-300 text-xs focus:outline-none focus:ring-2 focus:ring-red-200"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!reason.trim()) {
+                              setRejectError('Khi từ chối hồ sơ người thụ hưởng bắt buộc phải nhập lý do từ chối.');
+                              return;
+                            }
+                            reviewSupportRequest(req.requestId, false, reason.trim());
+                            setRejectingId(null);
+                            setReason('');
+                            setRejectError('');
+                          }}
+                          className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Xác nhận từ chối
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRejectingId(null);
+                            setReason('');
+                            setRejectError('');
+                          }}
+                          className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 cursor-pointer"
+                        >
+                          Hủy
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] text-slate-500 inline-flex items-center gap-1">
                         <Mail className="w-3.5 h-3.5 text-primary-600" />
-                        Tự động tạo SupportReceipt & thông báo bất đồng bộ khi duyệt
+                        {camp && camp.status !== 'OPEN'
+                          ? 'Chiến dịch đã đóng/hoàn thành — không thể phê duyệt thêm hồ sơ.'
+                          : 'Tự động tạo SupportReceipt & thông báo bất đồng bộ khi duyệt'}
                       </span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setRejectingId(req.requestId)}
+                          onClick={() => {
+                            setRejectingId(req.requestId);
+                            setReason('');
+                            setRejectError('');
+                          }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-semibold cursor-pointer"
                         >
                           <XCircle className="w-4 h-4" />
@@ -114,8 +140,9 @@ export const SupportReviewForm: React.FC = () => {
                         </button>
                         <button
                           type="button"
+                          disabled={Boolean(camp && camp.status !== 'OPEN')}
                           onClick={() => reviewSupportRequest(req.requestId, true)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
                         >
                           <CheckCircle2 className="w-4 h-4" />
                           Phê duyệt hỗ trợ

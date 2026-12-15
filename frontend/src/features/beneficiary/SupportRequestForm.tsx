@@ -4,6 +4,26 @@ import { LifeBuoy, Paperclip, AlertCircle } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { formatVND } from '../../utils/format';
 
+const ALLOWED_EVIDENCE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+
+function validateEvidenceClient(urlOrName: string): string | null {
+  const trimmed = urlOrName.trim();
+  if (!trimmed) return 'Vui lòng cung cấp tài liệu minh chứng hợp lệ.';
+  if (trimmed.includes('..') || trimmed.includes('\\')) {
+    return 'Đường dẫn tệp minh chứng không hợp lệ hoặc không an toàn.';
+  }
+  const cleanPath = trimmed.split(/[?#]/)[0];
+  const lastDot = cleanPath.lastIndexOf('.');
+  if (lastDot < 0 || lastDot === cleanPath.length - 1) {
+    return 'Tệp minh chứng phải có phần mở rộng hợp lệ (JPG, JPEG, PNG, WEBP hoặc PDF).';
+  }
+  const ext = cleanPath.slice(lastDot + 1).toLowerCase();
+  if (!ALLOWED_EVIDENCE_EXTENSIONS.has(ext)) {
+    return `Định dạng .${ext} không được hỗ trợ. Chỉ chấp nhận ảnh (JPG, PNG, WEBP) hoặc PDF (tối đa 5 MB).`;
+  }
+  return null;
+}
+
 /** SupportRequestForm — Presentation Form (UC 2.10: Đăng ký nhận hỗ trợ) */
 export const SupportRequestForm: React.FC = () => {
   const { campaigns, submitSupportRequest } = useAppStore();
@@ -22,6 +42,15 @@ export const SupportRequestForm: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!Number.isFinite(requestedAmount) || requestedAmount < 10000) {
+      setError('Mức hỗ trợ đề nghị tối thiểu là 10.000 đ.');
+      return;
+    }
+    const evidenceErr = validateEvidenceClient(evidenceDocumentUrl);
+    if (evidenceErr) {
+      setError(evidenceErr);
+      return;
+    }
     const res = submitSupportRequest({
       campaignId,
       requestedAmount,
@@ -81,8 +110,8 @@ export const SupportRequestForm: React.FC = () => {
           <input
             id="sr-amount"
             type="number"
-            min={500000}
-            step={500000}
+            min={10000}
+            step={10000}
             required
             value={requestedAmount}
             onChange={(e) => setRequestedAmount(Number(e.target.value))}
@@ -121,6 +150,9 @@ export const SupportRequestForm: React.FC = () => {
               className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
             />
           </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Định dạng hợp lệ: JPG, JPEG, PNG, WEBP hoặc PDF (dung lượng tối đa 5 MB).
+          </p>
         </div>
 
         <button

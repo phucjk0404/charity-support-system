@@ -29,11 +29,13 @@ public class SupportHistoryController {
     @GetMapping("/history/my")
     @PreAuthorize("hasRole('BENEFICIARY')")
     public ApiResponse<List<SupportReceipt>> mySupportHistory(Authentication auth) {
-        Set<String> myRequestIds = supportDB.getRequestsByBeneficiary(auth.getName()).stream()
+        // AS01 Mục 3.12.3: chỉ hiển thị chứng từ hỗ trợ thuộc các hồ sơ đã được Quản trị viên duyệt (APPROVED)
+        Set<String> approvedRequestIds = supportDB.getRequestsByBeneficiary(auth.getName()).stream()
+                .filter(r -> "APPROVED".equalsIgnoreCase(r.getReviewStatus()))
                 .map(SupportRequest::getRequestId)
                 .collect(Collectors.toSet());
         List<SupportReceipt> receipts = supportDB.getAllReceipts().stream()
-                .filter(r -> myRequestIds.contains(r.getRequestId()))
+                .filter(r -> approvedRequestIds.contains(r.getRequestId()))
                 .toList();
         return ApiResponse.ok(receipts);
     }

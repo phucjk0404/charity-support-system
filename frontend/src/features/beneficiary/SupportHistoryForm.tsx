@@ -47,30 +47,38 @@ export const SupportHistoryForm: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {list.map((r) => {
-                const camp = campaigns.find((c) => c.campaignId === r.campaignId);
-                return (
-                  <tr key={r.receiptId} className="hover:bg-slate-50/70">
-                    <td className="py-3.5 px-4 font-mono text-xs font-semibold text-primary-800">
-                      <span className="inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        {r.receiptId}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-600">{r.requestId}</td>
-                    <td className="py-3.5 px-4 font-medium text-slate-900">
-                      {camp?.campaignName || r.campaignId}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-emerald-700 tabular-nums">
-                      {formatVND(r.supportAmount)}
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
-                      {formatDateTime(r.receivedAt)}
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-slate-600">{r.supportNote}</td>
-                  </tr>
-                );
-              })}
+              {list.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-sm text-slate-500">
+                    Bạn chưa có lịch sử nhận hỗ trợ nào được phê duyệt.
+                  </td>
+                </tr>
+              ) : (
+                list.map((r) => {
+                  const camp = campaigns.find((c) => c.campaignId === r.campaignId);
+                  return (
+                    <tr key={r.receiptId} className="hover:bg-slate-50/70">
+                      <td className="py-3.5 px-4 font-mono text-xs font-semibold text-primary-800">
+                        <span className="inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          {r.receiptId}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-slate-600">{r.requestId}</td>
+                      <td className="py-3.5 px-4 font-medium text-slate-900">
+                        {camp?.campaignName || r.campaignId}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-bold text-emerald-700 tabular-nums">
+                        {formatVND(r.supportAmount)}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                        {formatDateTime(r.receivedAt)}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-600">{r.supportNote}</td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

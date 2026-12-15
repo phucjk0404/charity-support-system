@@ -68,7 +68,7 @@ export const DonationPaymentForm: React.FC = () => {
   const [webhookAmountInput, setWebhookAmountInput] = useState<string>(
     donation?.amount && donation.amount > 0 ? String(donation.amount) : '350000'
   );
-  const resolvedWebhookAmount = Number(webhookAmountInput.replace(/[^\d]/g, '')) || 350000;
+  const resolvedWebhookAmount = Number(webhookAmountInput.replace(/[^\d]/g, '')) || 0;
 
   if (!donation) {
     return (
@@ -92,6 +92,10 @@ export const DonationPaymentForm: React.FC = () => {
   };
 
   const handleSimulate = (outcome: 'SUCCESS' | 'PENDING_RETRY' | 'FAILED') => {
+    if (outcome === 'SUCCESS' && resolvedWebhookAmount <= 0) {
+      pushToast({ type: 'error', title: 'Số tiền thanh toán xác nhận phải lớn hơn 0.' });
+      return;
+    }
     completePaymentCallback(donation.transactionId, outcome, resolvedWebhookAmount);
     navigate('/donor/history');
   };
@@ -154,7 +158,7 @@ export const DonationPaymentForm: React.FC = () => {
           <div className="md:col-span-5 flex flex-col items-center justify-center">
             <PaymentQrCode value={qrPayload} method={method} size={212} />
             <p className="text-[11px] text-slate-500 mt-2.5 text-center leading-relaxed">
-              Mã QR đã điền sẵn <strong>số tiền</strong> và <strong>nội dung chuyển khoản</strong>. Không chỉnh sửa nội dung để hệ thống tự động xác nhận.
+              Mã QR đã điền sẵn <strong>tài khoản nhận</strong> và <strong>nội dung chuyển khoản</strong>. Nhập số tiền tùy tâm trên app ngân hàng/ví và không sửa nội dung để tự động xác nhận.
             </p>
           </div>
 

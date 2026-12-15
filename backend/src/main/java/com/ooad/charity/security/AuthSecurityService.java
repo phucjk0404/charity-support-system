@@ -24,6 +24,7 @@ import java.util.Set;
 public class AuthSecurityService {
 
     private static final Set<String> SELF_REGISTER_ROLES = Set.of("DONOR", "VOLUNTEER", "BENEFICIARY");
+    private static final Set<String> ALL_VALID_ROLES = Set.of("ADMIN", "ACCOUNTANT", "DONOR", "VOLUNTEER", "BENEFICIARY");
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final SecretKey signingKey;
@@ -50,6 +51,11 @@ public class AuthSecurityService {
 
     public boolean validateAllowedRole(String role) {
         return role != null && SELF_REGISTER_ROLES.contains(role.toUpperCase());
+    }
+
+    /** Kiểm tra vai trò có thuộc 5 vai trò RBAC chuẩn của hệ thống hay không. */
+    public boolean isValidRole(String role) {
+        return role != null && ALL_VALID_ROLES.contains(role.trim().toUpperCase());
     }
 
     /**

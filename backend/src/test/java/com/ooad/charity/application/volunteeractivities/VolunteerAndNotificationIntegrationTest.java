@@ -3,8 +3,10 @@ package com.ooad.charity.application.volunteeractivities;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ooad.charity.domain.user.Notification;
+import com.ooad.charity.domain.volunteeractivity.VolunteerRegistration;
 import com.ooad.charity.external.interfaces.INotificationSystem;
 import com.ooad.charity.persistence.CampaignDB;
+import com.ooad.charity.persistence.VolunteerActivityDB;
 import com.ooad.charity.persistence.repo.NotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,9 @@ class VolunteerAndNotificationIntegrationTest {
 
     @Autowired
     private CampaignDB campaignDB;
+
+    @Autowired
+    private VolunteerActivityDB volunteerActivityDB;
 
     @Autowired
     private NotificationRepository notificationRepository;
@@ -144,6 +149,22 @@ class VolunteerAndNotificationIntegrationTest {
         mockMvc.perform(post("/api/volunteers/registrations/VREG-001/reject")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rejectionReason\": \"   \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(username = "ACC-ADMIN-01", roles = {"ADMIN"})
+    void uc215_approveRegistrationOnCompletedCampaign_returns400() throws Exception {
+        volunteerActivityDB.saveRegistration(VolunteerRegistration.builder()
+                .registrationId("VREG-CLOSED-TEST")
+                .campaignId("CMP-2026-04")
+                .volunteerId("ACC-VOL-01")
+                .note("Kiểm thử chiến dịch đã hoàn thành")
+                .registeredAt(java.time.LocalDateTime.now())
+                .reviewStatus("PENDING")
+                .build());
+
+        mockMvc.perform(post("/api/volunteers/registrations/VREG-CLOSED-TEST/approve"))
                 .andExpect(status().isBadRequest());
     }
 

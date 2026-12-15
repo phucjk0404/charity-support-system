@@ -917,6 +917,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const reg = volunteerRegistrations.find((r) => r.registrationId === registrationId);
       if (!reg || reg.reviewStatus !== 'PENDING') return;
       const camp = campaigns.find((c) => c.campaignId === reg.campaignId);
+      if (approve && camp && camp.status !== 'OPEN') {
+        pushToast({
+          type: 'error',
+          title: 'Không thể duyệt đăng ký cho chiến dịch đã đóng hoặc hoàn thành',
+        });
+        return;
+      }
       if (approve && camp && camp.approvedVolunteers >= camp.maxVolunteers) {
         pushToast({
           type: 'error',
@@ -985,7 +992,21 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     (requestId: string, approve: boolean, rejectionReason?: string) => {
       const req = supportRequests.find((r) => r.requestId === requestId);
       if (!req || req.reviewStatus !== 'PENDING') return;
+      if (!approve && (!rejectionReason || !rejectionReason.trim())) {
+        pushToast({
+          type: 'error',
+          title: 'Khi từ chối hồ sơ hỗ trợ bắt buộc phải nhập lý do từ chối',
+        });
+        return;
+      }
       const camp = campaigns.find((c) => c.campaignId === req.campaignId);
+      if (approve && camp && camp.status !== 'OPEN') {
+        pushToast({
+          type: 'error',
+          title: 'Không thể phê duyệt hồ sơ hỗ trợ cho chiến dịch đã đóng hoặc hoàn thành',
+        });
+        return;
+      }
       const now = new Date().toISOString();
 
       setSupportRequests((prev) =>

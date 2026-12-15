@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, CheckCircle2, FileText, ShieldCheck } from 'lucide-react';
+import { X, CheckCircle2, FileText, ShieldCheck, XCircle } from 'lucide-react';
 import { Donation, Campaign } from '../../types/domain';
 import { formatDateTime, formatVND } from '../../utils/format';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -83,16 +83,28 @@ export const DonationDetailForm: React.FC<DonationDetailFormProps> = ({
             </div>
           </dl>
 
-          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-100 text-xs text-emerald-800 flex items-center gap-2">
+          <div
+            className={`p-3 rounded-lg border text-xs flex items-center gap-2 ${
+              donation.confirmed
+                ? 'bg-emerald-50 border-emerald-100 text-emerald-800'
+                : donation.paymentStatus === 'FAILED'
+                  ? 'bg-red-50 border-red-100 text-red-800'
+                  : 'bg-amber-50 border-amber-100 text-amber-800'
+            }`}
+          >
             {donation.confirmed ? (
               <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : donation.paymentStatus === 'FAILED' ? (
+              <XCircle className="w-4 h-4 shrink-0" />
             ) : (
               <ShieldCheck className="w-4 h-4 shrink-0" />
             )}
             <span>
               {donation.confirmed
                 ? 'Đã đối soát thành công với Cổng thanh toán và ghi nhận vào sổ quỹ công khai.'
-                : 'Giao dịch đang chờ đối soát lại từ hệ thống (RetryJob).'}
+                : donation.paymentStatus === 'FAILED'
+                  ? 'Giao dịch thanh toán thất bại hoặc đã hủy — không được cộng vào quỹ chiến dịch.'
+                  : 'Giao dịch đang chờ đối soát lại từ hệ thống (RetryJob).'}
             </span>
           </div>
         </div>

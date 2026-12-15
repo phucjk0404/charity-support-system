@@ -19,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * «subsystem» PaymentSystem — Hiện thực IPaymentSystem (Architecture Handbook Mục 2.3.5).
@@ -28,6 +30,8 @@ import java.util.HexFormat;
 @Component
 @RequiredArgsConstructor
 public class PaymentSystem implements IPaymentSystem {
+
+    private static final Set<String> ALLOWED_CALLBACK_STATUSES = Set.of("SUCCESS", "FAILED", "PENDING_RETRY");
 
     private final CampaignDB campaignDB;
     private final ObjectMapper objectMapper;
@@ -86,16 +90,18 @@ public class PaymentSystem implements IPaymentSystem {
             throw new BusinessException(HttpStatus.BAD_REQUEST,
                     "Chữ ký HMAC-SHA256 phản hồi từ cổng thanh toán không hợp lệ.");
         }
+        String normalizedStatus = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_CALLBACK_STATUSES.contains(normalizedStatus)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Trạng thái thanh toán không hợp lệ (chỉ chấp nhận SUCCESS, FAILED hoặc PENDING_RETRY).");
+        }
 
         PaymentTransaction tx = campaignDB.getPaymentTransaction(transactionId)
-                .orElseGet(() -> PaymentTransaction.builder()
-                        .transactionId(transactionId)
-                        .amount(amount)
-                        .createdAt(LocalDateTime.now())
-                        .build());
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
+                        "Không tìm thấy giao dịch thanh toán tương ứng với mã " + transactionId + "."));
 
         tx.setAmount(amount);
-        tx.setPaymentStatus(status);
+        tx.setPaymentStatus(normalizedStatus);
         tx.setSignature(signature.trim());
         tx.setUpdatedAt(LocalDateTime.now());
         return campaignDB.savePaymentTransaction(tx);

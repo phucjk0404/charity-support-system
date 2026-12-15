@@ -80,6 +80,7 @@ public class SignInController {
                 return ApiResponse.ok("OTP_REQUIRED", Map.of("requireOtp", true));
             }
             if (!authSecurityService.verifyOtp(account, req.getOtp())) {
+                auditLogger.log(account.getUsername(), "SIGN_IN_OTP_FAILED", account.getAccountId(), "Mã OTP không hợp lệ");
                 throw new BusinessException(HttpStatus.UNAUTHORIZED, "Mã OTP không hợp lệ.");
             }
         }

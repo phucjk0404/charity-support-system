@@ -6,6 +6,7 @@ import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.domain.user.Beneficiary;
 import com.ooad.charity.domain.user.Volunteer;
 import com.ooad.charity.persistence.UserDB;
+import com.ooad.charity.security.AuditLogger;
 import com.ooad.charity.security.AuthSecurityService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -31,6 +32,7 @@ public class SignUpController {
 
     private final UserDB userDB;
     private final AuthSecurityService authSecurityService;
+    private final AuditLogger auditLogger;
 
     @PostMapping("/signup")
     @Transactional
@@ -74,6 +76,8 @@ public class SignUpController {
                     .circumstanceSummary(req.getCircumstanceSummary())
                     .build());
         }
+
+        auditLogger.log(account.getUsername(), "SIGN_UP", accountId, "role=" + account.getRole());
 
         return ApiResponse.ok("Đăng ký tài khoản thành công.", Map.of(
                 "accountId", accountId,

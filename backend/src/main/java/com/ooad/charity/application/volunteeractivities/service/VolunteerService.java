@@ -164,6 +164,9 @@ public class VolunteerService {
     public VolunteerParticipationDetailDTO markParticipationCompleted(String adminId, String participationId) {
         VolunteerParticipation part = volunteerActivityDB.getParticipationById(participationId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tham gia."));
+        if ("COMPLETED".equalsIgnoreCase(part.getParticipationStatus())) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Bản ghi tham gia đã được đánh dấu hoàn thành trước đó.");
+        }
         part.setParticipationStatus("COMPLETED");
         VolunteerParticipation saved = volunteerActivityDB.saveParticipation(part);
         auditLogger.log(adminId, "COMPLETE_VOLUNTEER_PARTICIPATION", participationId, "status=COMPLETED");
@@ -196,6 +199,9 @@ public class VolunteerService {
         Campaign campaign = campaignDB.getCampaignById(reg.getCampaignId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy chiến dịch."));
 
+        if (!"OPEN".equalsIgnoreCase(campaign.getStatus())) {
+            throw new BusinessException("Không thể duyệt đăng ký tình nguyện cho chiến dịch đã đóng hoặc hoàn thành.");
+        }
         if (campaign.getApprovedVolunteers() >= campaign.getMaxVolunteers()) {
             throw new BusinessException("Chiến dịch đã đạt giới hạn chỉ tiêu tình nguyện viên.");
         }

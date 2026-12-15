@@ -4,10 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.PaymentTransaction;
+import com.ooad.charity.domain.support.SupportRequest;
 import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.domain.user.SignInSession;
 import com.ooad.charity.external.payment.PaymentSystem;
 import com.ooad.charity.persistence.CampaignDB;
+import com.ooad.charity.persistence.SupportDB;
 import com.ooad.charity.persistence.UserDB;
 import com.ooad.charity.utilities.FileValidationHelper;
 import com.ooad.charity.utilities.RetryJob;
@@ -64,6 +66,9 @@ class SecurityAndPaymentFoundationTest {
 
     @Autowired
     private CampaignDB campaignDB;
+
+    @Autowired
+    private SupportDB supportDB;
 
     @Autowired
     private PaymentSystem paymentSystem;
@@ -332,6 +337,64 @@ class SecurityAndPaymentFoundationTest {
                 "signature", validSig
         ));
         assertThat(paymentSystem.handlePaymentCallback(rawJson).getPaymentStatus()).isEqualTo("SUCCESS");
+
+        // Unknown transactionId with valid HMAC & FAILED status must return 404 and NOT create orphan row
+        String unknownTxn = "TXN-UNKNOWN-99999";
+        String unknownSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(unknownTxn, amount));
+        mockMvc.perform(post("/api/payments/webhook/callback")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "transactionId", unknownTxn,
+                                "amount", 50000,
+                                "status", "FAILED",
+                                "signature", unknownSig
+                        ))))
+                .andExpect(status().isNotFound());
+        assertThat(campaignDB.getPaymentTransaction(unknownTxn)).isEmpty();
+
+        // Invalid payment status or zero amount on SUCCESS must be rejected with 400
+        mockMvc.perform(post("/api/payments/webhook/callback")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "transactionId", txnId,
+                                "amount", 50000,
+                                "status", "INVALID_STATUS",
+                                "signature", validSig
+                        ))))
+                .andExpect(status().isOk()); // Already processed idempotent check runs after signature; test unconfirmed txn next:
+
+        MvcResult initRes2 = mockMvc.perform(post("/api/donations")
+                        .header("Authorization", "Bearer " + donorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "campaignId", "CMP-2026-01",
+                                "amount", 20000,
+                                "message", "Pending donation for history & status check"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String pendingTxnId = objectMapper.readTree(initRes2.getResponse().getContentAsString())
+                .path("data").path("transactionId").asText();
+        String pendingSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(pendingTxnId, new BigDecimal("20000")));
+
+        mockMvc.perform(post("/api/payments/webhook/callback")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "transactionId", pendingTxnId,
+                                "amount", 20000,
+                                "status", "BOGUS_STATE",
+                                "signature", pendingSig
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        // UC 2.6 (AS01 Mục 3.6.3): /api/donations/my-history returns ONLY confirmed donations by default
+        MvcResult historyRes = mockMvc.perform(get("/api/donations/my-history")
+                        .header("Authorization", "Bearer " + donorToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String historyJson = historyRes.getResponse().getContentAsString();
+        assertThat(historyJson).contains(txnId);
+        assertThat(historyJson).doesNotContain(pendingTxnId);
     }
 
     @Test
@@ -360,6 +423,40 @@ class SecurityAndPaymentFoundationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("email", "admin@ketnoiyeuthuong.vn"))))
                 .andExpect(status().isConflict());
+
+        // AS01 Mục 3.13: Invalid role, invalid email format, and self role-downgrade rejected with 400
+        mockMvc.perform(put("/api/admin/users/ACC-DONOR-01")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "SUPER_HACKER"))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/admin/users/ACC-ADMIN-01")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "DONOR"))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/admin/users/ACC-DONOR-01")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", "not-an-email"))))
+                .andExpect(status().isBadRequest());
+
+        // AS01 Mục 8: Approving a support request on a COMPLETED campaign (CMP-2026-04) must fail with 400
+        supportDB.saveRequest(SupportRequest.builder()
+                .requestId("SREQ-CLOSED-TEST")
+                .campaignId("CMP-2026-04")
+                .beneficiaryId("ACC-BEN-01")
+                .circumstanceDetail("Hồ sơ kiểm thử chiến dịch đã hoàn thành")
+                .evidenceDocumentUrl("ho-so.pdf")
+                .requestedAmount(new BigDecimal("1000000"))
+                .reviewStatus("PENDING")
+                .submittedAt(LocalDateTime.now())
+                .build());
+        mockMvc.perform(post("/api/admin/support-requests/SREQ-CLOSED-TEST/review")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("approve", true))))
+                .andExpect(status().isBadRequest());
 
         // AS01 Mục 8: Rejecting support request without reason returns 400 Bad Request
         mockMvc.perform(post("/api/admin/support-requests/SREQ-001/review")

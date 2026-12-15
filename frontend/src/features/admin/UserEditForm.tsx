@@ -4,19 +4,25 @@ import { Account, ROLE_LABELS, Role } from '../../types/domain';
 
 interface UserEditFormProps {
   account: Account;
+  isSelf?: boolean;
   onSave: (patch: Partial<Account>) => void;
   onClose: () => void;
 }
 
 /** UserEditForm — Presentation Form (UC 2.13: Chỉnh sửa thông tin người dùng) */
-export const UserEditForm: React.FC<UserEditFormProps> = ({ account, onSave, onClose }) => {
+export const UserEditForm: React.FC<UserEditFormProps> = ({ account, isSelf = false, onSave, onClose }) => {
   const [fullName, setFullName] = useState(account.fullName);
   const [email, setEmail] = useState(account.email);
   const [phoneNumber, setPhoneNumber] = useState(account.phoneNumber);
   const [role, setRole] = useState<Role>(account.role);
+  const [error, setError] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!fullName.trim() || !email.trim()) {
+      setError('Họ tên và địa chỉ email không được để trống.');
+      return;
+    }
     onSave({ fullName: fullName.trim(), email: email.trim(), phoneNumber: phoneNumber.trim(), role });
     onClose();
   };
@@ -41,6 +47,11 @@ export const UserEditForm: React.FC<UserEditFormProps> = ({ account, onSave, onC
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div role="alert" className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+              {error}
+            </div>
+          )}
           <div>
             <label htmlFor="ue-name" className="block text-xs font-semibold text-slate-700 mb-1">
               Họ và tên *
@@ -86,8 +97,9 @@ export const UserEditForm: React.FC<UserEditFormProps> = ({ account, onSave, onC
             <select
               id="ue-role"
               value={role}
+              disabled={isSelf}
               onChange={(e) => setRole(e.target.value as Role)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
             >
               {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
                 <option key={r} value={r}>
@@ -95,6 +107,11 @@ export const UserEditForm: React.FC<UserEditFormProps> = ({ account, onSave, onC
                 </option>
               ))}
             </select>
+            {isSelf && (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Không thể tự hạ vai trò Quản trị viên của chính tài khoản đang đăng nhập.
+              </p>
+            )}
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <button

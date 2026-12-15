@@ -57,6 +57,13 @@ public class ReviewSupportController {
                     "Khi từ chối hồ sơ người thụ hưởng bắt buộc phải nhập lý do từ chối.");
         }
 
+        Campaign campaign = campaignDB.getCampaignById(entity.getCampaignId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy chiến dịch tương ứng."));
+        if (req.isApprove() && !"OPEN".equalsIgnoreCase(campaign.getStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Không thể phê duyệt hồ sơ hỗ trợ cho chiến dịch đã đóng hoặc hoàn thành.");
+        }
+
         LocalDateTime now = LocalDateTime.now();
         entity.setReviewedAt(now);
         entity.setReviewedBy(auth.getName());
@@ -77,9 +84,7 @@ public class ReviewSupportController {
         }
 
         SupportRequest saved = supportDB.saveRequest(entity);
-        String campaignName = campaignDB.getCampaignById(saved.getCampaignId())
-                .map(Campaign::getCampaignName)
-                .orElse(saved.getCampaignId());
+        String campaignName = campaign.getCampaignName();
 
         auditLogger.log(auth.getName(),
                 req.isApprove() ? "APPROVE_SUPPORT_REQUEST" : "REJECT_SUPPORT_REQUEST",

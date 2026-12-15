@@ -31,49 +31,55 @@ export const SupportRequestListForm: React.FC = () => {
       </div>
 
       <div className="space-y-3">
-        {list.map((req) => {
-          const camp = campaigns.find((c) => c.campaignId === req.campaignId);
-          return (
-            <div key={req.requestId} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-slate-500">{req.requestId}</span>
-                    <StatusBadge status={req.reviewStatus} />
+        {list.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+            Bạn chưa gửi hồ sơ đề nghị nhận hỗ trợ nào.
+          </div>
+        ) : (
+          list.map((req) => {
+            const camp = campaigns.find((c) => c.campaignId === req.campaignId);
+            return (
+              <div key={req.requestId} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-slate-500">{req.requestId}</span>
+                      <StatusBadge status={req.reviewStatus} />
+                    </div>
+                    <h2 className="font-heading text-base font-bold text-slate-900 mt-1">
+                      {camp?.campaignName || req.campaignId}
+                    </h2>
                   </div>
-                  <h2 className="font-heading text-base font-bold text-slate-900 mt-1">
-                    {camp?.campaignName || req.campaignId}
-                  </h2>
+                  <div className="text-right">
+                    <p className="text-xs text-slate-500">Mức đề nghị</p>
+                    <p className="font-heading text-lg font-bold text-primary-900 tabular-nums">
+                      {formatVND(req.requestedAmount)}
+                    </p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-xs text-slate-500">Mức đề nghị</p>
-                  <p className="font-heading text-lg font-bold text-primary-900 tabular-nums">
-                    {formatVND(req.requestedAmount)}
-                  </p>
-                </div>
-              </div>
 
-              <p className="text-sm text-slate-700 leading-relaxed">{req.circumstanceDetail}</p>
+                <p className="text-sm text-slate-700 leading-relaxed">{req.circumstanceDetail}</p>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1.5 text-primary-700 font-medium">
-                  <Paperclip className="w-3.5 h-3.5" />
-                  {req.evidenceDocumentUrl}
-                </span>
-                <span>Nộp lúc: {formatDateTime(req.submittedAt)}</span>
-              </div>
-
-              {req.rejectionReason && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-xs text-red-700 flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Lý do từ chối:</strong> {req.rejectionReason}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1.5 text-primary-700 font-medium">
+                    <Paperclip className="w-3.5 h-3.5" />
+                    {req.evidenceDocumentUrl}
                   </span>
+                  <span>Nộp lúc: {formatDateTime(req.submittedAt)}</span>
                 </div>
-              )}
-            </div>
-          );
-        })}
+
+                {req.rejectionReason && (
+                  <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-xs text-red-700 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Lý do từ chối:</strong> {req.rejectionReason}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );

@@ -75,7 +75,14 @@ export const DonationHistoryForm: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {myDonations.map((d) => {
+              {myDonations.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-sm text-slate-500">
+                    Bạn chưa có khoản quyên góp nào được ghi nhận.
+                  </td>
+                </tr>
+              ) : (
+                myDonations.map((d) => {
                 const camp = campaigns.find((c) => c.campaignId === d.campaignId);
                 return (
                   <tr key={d.donationId} className="hover:bg-slate-50/70 transition-colors">
@@ -119,7 +126,8 @@ export const DonationHistoryForm: React.FC = () => {
                     </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>

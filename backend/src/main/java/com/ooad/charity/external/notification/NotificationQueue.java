@@ -43,6 +43,25 @@ public class NotificationQueue {
                 .build();
         Notification saved = userDB.saveNotification(notification);
 
+        return scheduleOrQueue(saved);
+    }
+
+    /**
+     * Đưa thông báo trở lại hàng đợi gửi lại (UC 2.19) theo đúng ranh giới 2 tiến trình:
+     * - profile "api" (worker-enabled=false): chỉ cập nhật PENDING_RETRY trong CSDL để tiến trình worker độc lập xử lý.
+     * - profile gộp (worker-enabled=true): kích hoạt NotificationWorker bất đồng bộ sau khi commit.
+     */
+    public Notification requeueForRetry(Notification notification) {
+        notification.setDeliveryStatus("PENDING_RETRY");
+        Notification saved = userDB.saveNotification(notification);
+        return scheduleOrQueue(saved);
+    }
+
+    public boolean isWorkerEnabled() {
+        return workerEnabled;
+    }
+
+    private Notification scheduleOrQueue(Notification saved) {
         if (!workerEnabled) {
             log.info("[NotificationQueue] Queued durable notification {} for standalone NotificationWorkerProcess",
                     saved.getNotificationId());

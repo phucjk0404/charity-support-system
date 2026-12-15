@@ -84,6 +84,20 @@ public class UserDB extends DB {
         return update(beneficiary);
     }
 
+    /** Bảo đảm bản ghi mở rộng Volunteer tồn tại trước khi tham chiếu khóa ngoại (fk_vreg_volunteer). */
+    @Transactional
+    public Volunteer ensureVolunteerProfile(String accountId) {
+        return retrieve(Volunteer.class, accountId)
+                .orElseGet(() -> update(Volunteer.builder().volunteerId(accountId).build()));
+    }
+
+    /** Bảo đảm bản ghi mở rộng Beneficiary tồn tại trước khi tham chiếu khóa ngoại (fk_sreq_beneficiary). */
+    @Transactional
+    public Beneficiary ensureBeneficiaryProfile(String accountId) {
+        return retrieve(Beneficiary.class, accountId)
+                .orElseGet(() -> update(Beneficiary.builder().beneficiaryId(accountId).build()));
+    }
+
     @Transactional
     public SignInSession saveSession(SignInSession session) {
         return sessionRepository.save(session);

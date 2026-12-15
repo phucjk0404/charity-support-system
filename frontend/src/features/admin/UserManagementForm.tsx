@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Pencil, Lock, Unlock } from 'lucide-react';
+import { Search, Pencil, Lock, Unlock, AlertCircle, X } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { Account, ROLE_LABELS, Role } from '../../types/domain';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -7,11 +7,14 @@ import { UserEditForm } from './UserEditForm';
 
 /** UserManagementForm — Presentation Form (UC 2.13: Quản lý người dùng) */
 export const UserManagementForm: React.FC = () => {
-  const { accounts, updateAccountInfo, toggleAccountLock } = useAppStore();
+  const { currentUser, accounts, updateAccountInfo, toggleAccountLock } = useAppStore();
   const [keyword, setKeyword] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [editing, setEditing] = useState<Account | null>(null);
+  const [lockingTarget, setLockingTarget] = useState<Account | null>(null);
+  const [lockReason, setLockReason] = useState('');
+  const [lockError, setLockError] = useState('');
 
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -87,65 +90,92 @@ export const UserManagementForm: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((acc) => (
-                <tr key={acc.accountId} className="hover:bg-slate-50/70">
-                  <td className="py-3.5 px-4">
-                    <p className="font-semibold text-slate-900">{acc.fullName}</p>
-                    <p className="text-xs font-mono text-slate-500">
-                      @{acc.username} • v{acc.version}
-                    </p>
-                  </td>
-                  <td className="py-3.5 px-4 text-xs text-slate-600">
-                    <p>{acc.email}</p>
-                    <p className="text-slate-500">{acc.phoneNumber}</p>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">
-                      {ROLE_LABELS[acc.role]}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <StatusBadge status={acc.status} />
-                    {acc.lockReason && (
-                      <p className="text-[11px] text-red-600 mt-1 max-w-xs">{acc.lockReason}</p>
-                    )}
-                  </td>
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditing(acc)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-primary-50 hover:text-primary-700 text-xs font-semibold text-slate-700 cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      Sửa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        toggleAccountLock(
-                          acc.accountId,
-                          acc.status === 'LOCKED' ? undefined : 'Khóa bởi Quản trị viên theo yêu cầu kiểm tra'
-                        )
-                      }
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                        acc.status === 'LOCKED'
-                          ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                          : 'bg-red-50 text-red-700 hover:bg-red-100'
-                      }`}
-                    >
-                      {acc.status === 'LOCKED' ? (
-                        <>
-                          <Unlock className="w-3.5 h-3.5" /> Mở khóa
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="w-3.5 h-3.5" /> Khóa
-                        </>
-                      )}
-                    </button>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-sm text-slate-500">
+                    Không tìm thấy tài khoản người dùng nào phù hợp với điều kiện lọc.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filtered.map((acc) => {
+                  const isSelf = currentUser?.accountId === acc.accountId;
+                  return (
+                    <tr key={acc.accountId} className="hover:bg-slate-50/70">
+                      <td className="py-3.5 px-4">
+                        <p className="font-semibold text-slate-900">
+                          {acc.fullName}{' '}
+                          {isSelf && (
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 text-[10px] font-semibold">
+                              Đang đăng nhập
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-xs font-mono text-slate-500">
+                          @{acc.username} • v{acc.version}
+                        </p>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-600">
+                        <p>{acc.email}</p>
+                        <p className="text-slate-500">{acc.phoneNumber}</p>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">
+                          {ROLE_LABELS[acc.role]}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <StatusBadge status={acc.status} />
+                        {acc.lockReason && (
+                          <p className="text-[11px] text-red-600 mt-1 max-w-xs">{acc.lockReason}</p>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditing(acc)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-primary-50 hover:text-primary-700 text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSelf && acc.status !== 'LOCKED'}
+                          title={
+                            isSelf && acc.status !== 'LOCKED'
+                              ? 'Không thể tự khóa tài khoản Quản trị viên đang đăng nhập'
+                              : undefined
+                          }
+                          onClick={() => {
+                            if (acc.status === 'LOCKED') {
+                              toggleAccountLock(acc.accountId);
+                            } else {
+                              setLockingTarget(acc);
+                              setLockReason('');
+                              setLockError('');
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                            acc.status === 'LOCKED'
+                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              : 'bg-red-50 text-red-700 hover:bg-red-100'
+                          }`}
+                        >
+                          {acc.status === 'LOCKED' ? (
+                            <>
+                              <Unlock className="w-3.5 h-3.5" /> Mở khóa
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="w-3.5 h-3.5" /> Khóa
+                            </>
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -154,9 +184,94 @@ export const UserManagementForm: React.FC = () => {
       {editing && (
         <UserEditForm
           account={editing}
+          isSelf={currentUser?.accountId === editing.accountId}
           onSave={(patch) => updateAccountInfo(editing.accountId, patch)}
           onClose={() => setEditing(null)}
         />
+      )}
+
+      {lockingTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="lock-user-title"
+        >
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 bg-red-50 border-b border-red-100 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-red-700">UC 2.13 — Khóa tài khoản người dùng</p>
+                <h2 id="lock-user-title" className="font-heading text-base font-bold text-red-900">
+                  Khóa tài khoản @{lockingTarget.username}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLockingTarget(null)}
+                aria-label="Đóng"
+                className="p-1 text-red-500 hover:text-red-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!lockReason.trim()) {
+                  setLockError('Vui lòng nhập lý do khóa tài khoản (bắt buộc theo AS01 Mục 3.13).');
+                  return;
+                }
+                toggleAccountLock(lockingTarget.accountId, lockReason.trim());
+                setLockingTarget(null);
+                setLockReason('');
+                setLockError('');
+              }}
+              className="p-6 space-y-4"
+            >
+              {lockError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{lockError}</span>
+                </div>
+              )}
+              <div>
+                <label htmlFor="lock-reason-input" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Lý do khóa tài khoản *
+                </label>
+                <textarea
+                  id="lock-reason-input"
+                  rows={3}
+                  value={lockReason}
+                  onChange={(e) => {
+                    setLockReason(e.target.value);
+                    if (lockError) setLockError('');
+                  }}
+                  placeholder="Nhập lý do cụ thể (VD: Vi phạm quy định cộng đồng, nghi ngờ gian lận)..."
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-200"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setLockingTarget(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  Xác nhận khóa
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
