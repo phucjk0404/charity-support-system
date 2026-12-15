@@ -39,6 +39,10 @@ public class SignUpController {
         if (!authSecurityService.validateAllowedRole(role)) {
             throw new BusinessException("Chỉ cho phép tự đăng ký với vai trò DONOR, VOLUNTEER hoặc BENEFICIARY.");
         }
+        if (!authSecurityService.isStrongPassword(req.getPassword())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Mật khẩu phải có tối thiểu 8 ký tự, bao gồm cả chữ cái và chữ số.");
+        }
         if (userDB.existsByUsernameOrEmail(req.getUsername(), req.getEmail())) {
             throw new BusinessException(HttpStatus.CONFLICT, "Tên đăng nhập hoặc email đã tồn tại.");
         }

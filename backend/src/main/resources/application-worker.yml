@@ -1,0 +1,15 @@
+# Profile "worker" — NotificationWorkerProcess (notification-worker.jar, Singleton)
+# theo AS03 Distribution & Run-time Architecture.
+# Không mở cổng HTTP; chỉ vận hành luồng đơn NotificationWorker (1) & RetryJob (1) + NotificationSystem:
+#   mvn spring-boot:run -Dspring-boot.run.profiles=dev,worker
+spring:
+  application:
+    name: notification-worker
+  main:
+    web-application-type: none
+
+app:
+  runtime:
+    mode: worker
+    worker-enabled: true
+    retry-poll-ms: 5000

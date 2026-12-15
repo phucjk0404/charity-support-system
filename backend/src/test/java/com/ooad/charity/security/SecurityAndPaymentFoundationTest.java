@@ -2,17 +2,23 @@ package com.ooad.charity.security;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.PaymentTransaction;
+import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.domain.user.SignInSession;
-import com.ooad.charity.external.notification.RetryJob;
 import com.ooad.charity.external.payment.PaymentSystem;
 import com.ooad.charity.persistence.CampaignDB;
 import com.ooad.charity.persistence.UserDB;
+import com.ooad.charity.utilities.FileValidationHelper;
+import com.ooad.charity.utilities.RetryJob;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -22,19 +28,21 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.anyOf;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Integration tests for shared architectural mechanisms (Architecture Handbook 2.3.1, 2.3.5, 2.3.6):
- * - JWT + 2FA OTP login & session invalidation (signout)
- * - 30-minute idle session timeout & lastAccessedAt refresh in SecurityFilter
- * - HMAC-SHA256 webhook signature verification in PaymentSystem
- * - RetryJob reconciliation for PENDING_RETRY payment transactions
+ * Integration tests verifying full alignment with AS01, AS02, and AS03 architectural specs:
+ * - JWT + 2FA OTP login, 401 Unauthorized vs 403 Forbidden separation (Handbook Bảng 3 & Distribution Bảng 2)
+ * - 30-minute idle session timeout & lastAccessedAt refresh (AS01 Mục 7.1.7)
+ * - Auto-reset failedLoginAttempts after expired 15-minute lock (AS01 Mục 7.3.1)
+ * - Strong password rule >= 8 chars with letters + digits (AS01 Mục 7.1.7)
+ * - Evidence file validation (AS01 Mục 7.2.1)
+ * - 8 concurrent runtime threads configuration (AS03 Run-time Architecture Mục 3.2)
+ * - HMAC-SHA256 webhook signature verification & RetryJob in Business Services::Utilities
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -61,6 +69,25 @@ class SecurityAndPaymentFoundationTest {
 
     @Autowired
     private RetryJob retryJob;
+
+    @Autowired
+    private FileValidationHelper fileValidationHelper;
+
+    @Autowired
+    @Qualifier("notificationWorkerExecutor")
+    private ThreadPoolTaskExecutor notificationWorkerExecutor;
+
+    @Autowired
+    @Qualifier("retryJobScheduler")
+    private ThreadPoolTaskScheduler retryJobScheduler;
+
+    @Autowired
+    @Qualifier("aggregationExecutor")
+    private ThreadPoolTaskExecutor aggregationExecutor;
+
+    @Autowired
+    @Qualifier("paymentExecutor")
+    private ThreadPoolTaskExecutor paymentExecutor;
 
     @Test
     void signIn_returnsProfileFieldsAndEnforcesOtpForAdmin() throws Exception {
@@ -99,27 +126,39 @@ class SecurityAndPaymentFoundationTest {
     }
 
     @Test
-    void signOut_invalidatesSessionAndRejectsReusedJwt() throws Exception {
-        String token = signInAndGetToken("nhahaotam", "MatKhau123", null);
+    void authSeparation_returns401WhenUnauthenticatedOrSignedOut_and403WhenWrongRole() throws Exception {
+        // Missing token on protected endpoint -> 401 Unauthorized
+        mockMvc.perform(get("/api/notifications/my"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
 
+        // Unauthenticated signout -> 401 Unauthorized
+        mockMvc.perform(post("/api/auth/signout"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
+
+        String donorToken = signInAndGetToken("nhahaotam", "MatKhau123", null);
+
+        // Valid DONOR token on own endpoint -> 200 OK
         mockMvc.perform(get("/api/notifications/my")
-                        .header("Authorization", "Bearer " + token))
+                        .header("Authorization", "Bearer " + donorToken))
                 .andExpect(status().isOk());
 
-        // Unauthenticated signout must be rejected
-        mockMvc.perform(post("/api/auth/signout"))
-                .andExpect(status().is(anyOf(is(401), is(403))));
+        // Valid DONOR token on ADMIN-only endpoint -> 403 Forbidden
+        mockMvc.perform(get("/api/notifications/all")
+                        .header("Authorization", "Bearer " + donorToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false));
 
-        // Authenticated signout succeeds and invalidates SignInSession
+        // Signout invalidates session -> reusing same JWT returns 401 Unauthorized
         mockMvc.perform(post("/api/auth/signout")
-                        .header("Authorization", "Bearer " + token))
+                        .header("Authorization", "Bearer " + donorToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
 
-        // Reusing the invalidated token must be rejected
         mockMvc.perform(get("/api/notifications/my")
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().is(anyOf(is(401), is(403))));
+                        .header("Authorization", "Bearer " + donorToken))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -142,16 +181,85 @@ class SecurityAndPaymentFoundationTest {
         assertThat(refreshed.isActive()).isTrue();
         assertThat(refreshed.getLastAccessedAt()).isAfter(fiveMinAgo);
 
-        // Beyond 30-minute idle timeout: request is rejected and session is deactivated
+        // Beyond 30-minute idle timeout: rejected with 401 Unauthorized and session deactivated
         refreshed.setLastAccessedAt(LocalDateTime.now().minusMinutes(31));
         userDB.saveSession(refreshed);
 
         mockMvc.perform(get("/api/notifications/my")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().is(anyOf(is(401), is(403))));
+                .andExpect(status().isUnauthorized());
 
         SignInSession expired = userDB.getSessionById(sessionId).orElseThrow();
         assertThat(expired.isActive()).isFalse();
+    }
+
+    @Test
+    void signUpAndLockExpiry_enforceStrongPasswordAndResetAttemptsAfterLockExpires() throws Exception {
+        assertThat(authSecurityService.isStrongPassword("12345678")).isFalse();
+        assertThat(authSecurityService.isStrongPassword("abcdefgh")).isFalse();
+        assertThat(authSecurityService.isStrongPassword("Abc123")).isFalse();
+        assertThat(authSecurityService.isStrongPassword("MatKhau123")).isTrue();
+
+        // Weak password (digits only) rejected with 400 Bad Request
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "weakpassuser",
+                                "password", "12345678",
+                                "fullName", "Weak Pass User",
+                                "email", "weakpass@example.com",
+                                "role", "DONOR"
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        // Strong password creates user cleanly
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "locktestuser",
+                                "password", "StrongPass1",
+                                "fullName", "Lock Reset Test",
+                                "email", "locktest@example.com",
+                                "role", "DONOR"
+                        ))))
+                .andExpect(status().isOk());
+
+        // Simulate expired 15-minute lock (failedLoginAttempts = 5, lockedUntil in the past)
+        Account testAcc = userDB.findByUsernameOrEmail("locktestuser").orElseThrow();
+        testAcc.setFailedLoginAttempts(5);
+        testAcc.setLockedUntil(LocalDateTime.now().minusMinutes(1));
+        userDB.saveAccount(testAcc);
+
+        // One wrong password after lock expiry must reset counter first (5 -> 0 -> 1), NOT immediately re-lock!
+        mockMvc.perform(post("/api/auth/signin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "locktestuser",
+                                "password", "WrongPass99"
+                        ))))
+                .andExpect(status().isUnauthorized());
+
+        Account afterOneFail = userDB.findByUsernameOrEmail("locktestuser").orElseThrow();
+        assertThat(afterOneFail.getFailedLoginAttempts()).isEqualTo(1);
+        assertThat(afterOneFail.getLockedUntil()).isNull();
+
+        // 4 more consecutive wrong passwords (total 5) must auto-lock account for 15 minutes (423 Locked)
+        for (int i = 0; i < 4; i++) {
+            mockMvc.perform(post("/api/auth/signin")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "username", "locktestuser",
+                                    "password", "WrongPass99"
+                            ))))
+                    .andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/api/auth/signin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "locktestuser",
+                                "password", "StrongPass1"
+                        ))))
+                .andExpect(status().isLocked());
     }
 
     @Test
@@ -206,7 +314,16 @@ class SecurityAndPaymentFoundationTest {
     }
 
     @Test
-    void retryJob_reconcilesPendingRetryPaymentTransactions() {
+    void runtimeConcurrency_retryJob_andFileValidation_matchAS01AndAS03Specs() {
+        // AS03 Run-time Architecture Mục 3.2: NotificationWorker (1) & RetryJob (1) are single-threaded
+        assertThat(notificationWorkerExecutor.getCorePoolSize()).isEqualTo(1);
+        assertThat(notificationWorkerExecutor.getMaxPoolSize()).isEqualTo(1);
+        assertThat(notificationWorkerExecutor.getThreadNamePrefix()).isEqualTo("NotificationWorker-");
+        assertThat(retryJobScheduler.getThreadNamePrefix()).isEqualTo("RetryJob-");
+        assertThat(aggregationExecutor.getThreadNamePrefix()).isEqualTo("AggregationThread-");
+        assertThat(paymentExecutor.getThreadNamePrefix()).isEqualTo("PaymentThread-");
+
+        // RetryJob in Business Services::Utilities reconciles PENDING_RETRY transactions
         String txnId = "TXN-RETRY-TEST-01";
         LocalDateTime now = LocalDateTime.now();
         campaignDB.savePaymentTransaction(PaymentTransaction.builder()
@@ -218,11 +335,20 @@ class SecurityAndPaymentFoundationTest {
                 .build());
 
         retryJob.retryPendingPaymentTransactions();
-
         assertThat(campaignDB.findPendingRetryTransactions())
                 .extracting(PaymentTransaction::getTransactionId)
                 .contains(txnId);
         assertThat(paymentSystem.queryTransactionStatus(txnId)).isEqualTo("PENDING_RETRY");
+
+        // AS01 Supplementary Mục 7.2.1: evidence file validation (image/PDF <= 5 MB, no path traversal)
+        fileValidationHelper.validateEvidenceFile("ho_so_minh_chung.pdf", 1024 * 512);
+        fileValidationHelper.validateEvidenceReference("https://cdn.ketnoiyeuthuong.vn/evidence/giay_xac_nhan.jpg?v=1");
+        assertThatThrownBy(() -> fileValidationHelper.validateEvidenceFile("malware.exe", 1024))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> fileValidationHelper.validateEvidenceFile("too_big.pdf", 6L * 1024 * 1024))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> fileValidationHelper.validateEvidenceReference("../../etc/passwd.pdf"))
+                .isInstanceOf(BusinessException.class);
     }
 
     private String signInAndGetToken(String username, String password, String otp) throws Exception {

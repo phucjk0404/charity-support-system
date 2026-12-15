@@ -12,21 +12,25 @@ Tài liệu này tổng hợp **nền tảng kiến trúc dùng chung đã hoàn
 
 Các thành viên khi kéo `main` mới nhất sẽ có sẵn toàn bộ các cơ chế lõi sau:
 
-1. **Bảo mật & Phiên đăng nhập (`SecurityFilter`, `SignInController`, `AuthSecurityService`)**:
+1. **Bảo mật, Phiên đăng nhập & Chuẩn lỗi 401/403 (`SecurityConfig`, `SecurityFilter`, `SignInController`, `AuthSecurityService`, `security.AuditLogger`)**:
    - Xác thực JWT chữ ký HS256 (tối đa 24h) + kiểm tra trạng thái tài khoản (`Account.status != LOCKED` và `lockedUntil <= now`).
    - Kiểm tra phiên `SignInSession` trong CSDL: `active == true`, chưa vượt `expiresAt`, và **idle timeout 30 phút** (`lastAccessedAt + 30m > now`); tự động làm mới `lastAccessedAt` sau mỗi request hợp lệ.
+   - Phân tách chuẩn **HTTP `401 Unauthorized`** (thiếu/hết hạn/hủy JWT) và **HTTP `403 Forbidden`** (đã đăng nhập nhưng sai vai trò RBAC) trong `SecurityConfig` + `application.GlobalExceptionHandler`.
    - `POST /api/auth/signout` (`@PreAuthorize("isAuthenticated()")`) hủy `SignInSession` (`active = false`) và ghi `AuditLogger` (`SIGN_OUT`).
-   - Chặn brute-force: sai mật khẩu **5 lần liên tiếp** tự khóa tài khoản **15 phút**; bắt buộc **OTP 2FA** cho `ADMIN` và `ACCOUNTANT` (demo OTP: `123456`).
-2. **Xác thực thanh toán & Tác vụ thử lại (`PaymentSystem`, `RetryJob`)**:
-   - `PaymentSystem.verifyCallbackSignature(transactionId, amount, signature)` kiểm tra chữ ký **HMAC-SHA256** theo so sánh hằng thời gian (`MessageDigest.isEqual`) trên chuỗi chuẩn `transactionId|amount.stripTrailingZeros().toPlainString()`.
-   - `PaymentSystem.handlePaymentCallback(...)` tự động từ chối `400 Bad Request` nếu chữ ký thiếu hoặc sai.
-   - `RetryJob` (`@Scheduled` mỗi 60 giây) chạy song song `retryPendingNotifications()` và `retryPendingPaymentTransactions()` cho bản ghi ở trạng thái `PENDING_RETRY`.
-3. **Thông báo bất đồng bộ (`NotificationQueue`, `NotificationWorker`, `NotificationSystem`)**:
-   - Các controller xét duyệt (như `ReviewSupportController` ở Mảng 5) chỉ cần gọi `notificationQueue.enqueueReviewResult(recipientAccountId, title, content)` — toàn bộ luồng lưu CSDL, gửi email SMTP/Mailpit bất đồng bộ và fallback `PENDING_RETRY` đã chạy sẵn.
-4. **Cầu nối JWT thật trên Frontend (`SignInForm`, `AppStoreContext`, `auth.api.ts`, `restHttpsClient.ts`)**:
-   - Đăng nhập tại `/auth/signin` sẽ gọi `POST /api/auth/signin` lấy **JWT thật**, lưu `localStorage.charity_jwt_token` và gắn tự động vào header `Authorization: Bearer <token>` cho mọi lời gọi API.
-   - Nếu Backend chưa khởi chạy, `SignInForm` tự động fallback sang chế độ Demo offline.
-   - Khi bấm Đăng xuất, `AppStoreContext.signOut()` tự gọi `POST /api/auth/signout` để hủy phiên phía server.
+   - Chặn brute-force: sai mật khẩu **5 lần liên tiếp** tự khóa tài khoản **15 phút** và **tự động reset bộ đếm về 0 khi hết hạn khóa** (AS01 Mục 7.3.1); kiểm tra mật khẩu mạnh **≥ 8 ký tự gồm chữ và số** qua `AuthSecurityService.isStrongPassword(...)` (AS01 Mục 7.1.7); bắt buộc **OTP 2FA** cho `ADMIN` và `ACCOUNTANT` (demo OTP: `123456`).
+2. **Kiến trúc Thực thi 8 luồng & Phân tán 2 tiến trình (`RuntimeConcurrencyConfig`, `application-api.yml`, `application-worker.yml`, `utilities.RetryJob`)**:
+   - Cấu hình sẵn đủ **8 luồng thực thi** theo `Describe the Run-time Architecture` Mục 3.2: Tomcat `RequestWorkerThread` (`max=200`), `donationExecutor`, `paymentExecutor`, `reviewVolunteerExecutor`, `reviewSupportExecutor`, `aggregationExecutor`, luồng đơn tuần tự `notificationWorkerExecutor` (`pool=1`) và luồng định kỳ đơn `retryJobScheduler` (`pool=1`).
+   - Cấu hình sẵn **HikariCP connection pool** (`min=5`, `max=30`, `connection-timeout=5s`, `query.timeout=5s`) và giới hạn upload tệp minh chứng (`5 MB`) + `utilities.FileValidationHelper` (chỉ nhận ảnh JPG/PNG/WEBP hoặc PDF, chặn path traversal).
+   - Hỗ trợ chạy gộp khi dev local (mặc định `app.runtime.mode=all`) và chạy tách **2 tiến trình độc lập** (`dev,api` = `ApplicationServerProcess` và `dev,worker` = `NotificationWorkerProcess` không mở cổng HTTP).
+   - `PaymentSystem.verifyCallbackSignature(transactionId, amount, signature)` kiểm tra chữ ký **HMAC-SHA256** theo so sánh hằng thời gian (`MessageDigest.isEqual`) trên chuỗi chuẩn `transactionId|amount.stripTrailingZeros().toPlainString()`, từ chối `400 Bad Request` nếu sai chữ ký.
+   - `utilities.RetryJob` chạy trên luồng đơn `RetryJob (1)` với giãn cách lũy tiến (exponential backoff) và ghi `AuditLogger` cho cả `Notification` và `PaymentTransaction` trạng thái `PENDING_RETRY`.
+3. **Thông báo bất đồng bộ (`NotificationQueue`, `NotificationWorker`, `NotificationSystem`, `NotifyReviewResultController`)**:
+   - Tuân thủ nghiêm ngặt 19 quan hệ phụ thuộc 1 chiều: tất cả gọi qua `UserDB` (không gọi trực tiếp `NotificationRepository`).
+   - Mảng 5 (UC 2.14) có thể gọi thẳng `notifyReviewResultController.notifySupportReviewResult(...)` hoặc `notificationQueue.enqueueReviewResult(...)` — toàn bộ luồng lưu bền vững, gửi email SMTP/Mailpit bất đồng bộ sau commit và fallback `PENDING_RETRY` đã chạy sẵn.
+4. **Cầu nối JWT thật & Idempotency-Key trên Frontend (`SignInForm`, `AppStoreContext`, `auth.api.ts`, `restHttpsClient.ts`)**:
+   - Đăng nhập tại `/auth/signin` gọi `POST /api/auth/signin` lấy **JWT thật**, lưu `localStorage.charity_jwt_token` và gắn tự động vào header `Authorization: Bearer <token>`.
+   - Khi Backend trả `401 Unauthorized` (quá 30 phút không hoạt động hoặc phiên bị hủy), `restHttpsClient.ts` phát sự kiện `charity:session-expired` giúp `AppStoreContext` tự động đăng xuất UI và thông báo người dùng.
+   - `restHttpsClient.postIdempotent(...)` & `generateIdempotencyKey()` sẵn sàng cho Mảng 3 gắn header `Idempotency-Key` chống gửi trùng form quyên góp.
 
 ### Danh sách file lõi đóng băng (KHÔNG sửa trực tiếp trên nhánh feature)
 - **Backend**: `pom.xml` *(giữ nguyên Java 21 / Spring Boot 3.3.5)*, `application.yml`, `SecurityConfig.java`, `V1__init_schema.sql`, `V2__seed_data.sql`, các Entity trong `domain/**`.

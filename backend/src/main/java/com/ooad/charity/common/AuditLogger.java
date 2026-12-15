@@ -1,19 +1,22 @@
 package com.ooad.charity.common;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
-
 /**
- * AuditLogger — Ghi nhật ký kiểm toán các thao tác quan trọng (Architecture Handbook Mục 2.3.6).
+ * Lớp chuyển tiếp tương thích ngược cho các nhánh feature đang import com.ooad.charity.common.AuditLogger.
+ * Lớp chính thức theo Identify Design Elements (Bảng 3) là {@link com.ooad.charity.security.AuditLogger}.
  */
-@Slf4j
-@Component
+@Deprecated
+@Component("legacyCommonAuditLogger")
 public class AuditLogger {
 
+    private final com.ooad.charity.security.AuditLogger delegate;
+
+    public AuditLogger(com.ooad.charity.security.AuditLogger delegate) {
+        this.delegate = delegate;
+    }
+
     public void log(String actor, String action, String targetId, String detail) {
-        log.info("[AUDIT] time={} | actor={} | action={} | target={} | detail={}",
-                LocalDateTime.now(), actor, action, targetId, detail);
+        delegate.log(actor, action, targetId, detail);
     }
 }

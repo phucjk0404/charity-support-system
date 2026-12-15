@@ -52,6 +52,24 @@ public class AuthSecurityService {
         return role != null && SELF_REGISTER_ROLES.contains(role.toUpperCase());
     }
 
+    /**
+     * Kiểm tra độ mạnh mật khẩu theo AS01 Supplementary Specification Mục 7.1.7:
+     * tối thiểu 8 ký tự, bao gồm cả chữ cái và chữ số.
+     */
+    public boolean isStrongPassword(String rawPassword) {
+        if (rawPassword == null || rawPassword.length() < 8) {
+            return false;
+        }
+        boolean hasLetter = false;
+        boolean hasDigit = false;
+        for (int i = 0; i < rawPassword.length(); i++) {
+            char c = rawPassword.charAt(i);
+            if (Character.isLetter(c)) hasLetter = true;
+            else if (Character.isDigit(c)) hasDigit = true;
+        }
+        return hasLetter && hasDigit;
+    }
+
     public boolean verifyOtp(Account account, String otpCode) {
         if (otpCode == null || otpCode.isBlank()) {
             return false;

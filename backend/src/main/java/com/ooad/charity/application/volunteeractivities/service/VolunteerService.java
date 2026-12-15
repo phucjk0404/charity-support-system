@@ -2,7 +2,6 @@ package com.ooad.charity.application.volunteeractivities.service;
 
 import com.ooad.charity.application.adminactivities.NotifyReviewResultController;
 import com.ooad.charity.application.volunteeractivities.dto.*;
-import com.ooad.charity.common.AuditLogger;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.Campaign;
 import com.ooad.charity.domain.user.Account;
@@ -12,6 +11,7 @@ import com.ooad.charity.domain.volunteeractivity.VolunteerRegistration;
 import com.ooad.charity.persistence.CampaignDB;
 import com.ooad.charity.persistence.UserDB;
 import com.ooad.charity.persistence.VolunteerActivityDB;
+import com.ooad.charity.security.AuditLogger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

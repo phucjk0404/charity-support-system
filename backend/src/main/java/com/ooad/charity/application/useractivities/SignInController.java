@@ -1,11 +1,11 @@
 package com.ooad.charity.application.useractivities;
 
 import com.ooad.charity.common.ApiResponse;
-import com.ooad.charity.common.AuditLogger;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.domain.user.SignInSession;
 import com.ooad.charity.persistence.UserDB;
+import com.ooad.charity.security.AuditLogger;
 import com.ooad.charity.security.AuthSecurityService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -45,21 +45,29 @@ public class SignInController {
     private int jwtMaxAgeHours;
 
     @PostMapping("/signin")
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public ApiResponse<Map<String, Object>> signIn(@Valid @RequestBody SignInRequest req) {
         Account account = userDB.findByUsernameOrEmail(req.getUsername())
                 .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu."));
 
+        LocalDateTime now = LocalDateTime.now();
         if ("LOCKED".equalsIgnoreCase(account.getStatus())
-                || (account.getLockedUntil() != null && account.getLockedUntil().isAfter(LocalDateTime.now()))) {
+                || (account.getLockedUntil() != null && account.getLockedUntil().isAfter(now))) {
             throw new BusinessException(HttpStatus.LOCKED, "Tài khoản đang bị khóa. Vui lòng thử lại sau.");
+        }
+
+        // AS01 Supplementary Mục 7.3.1: đặt lại bộ đếm về 0 ngay khi hết thời gian tạm khóa 15 phút
+        if (account.getLockedUntil() != null && !account.getLockedUntil().isAfter(now)) {
+            account.setFailedLoginAttempts(0);
+            account.setLockedUntil(null);
+            userDB.saveAccount(account);
         }
 
         if (!authSecurityService.verifyPassword(req.getPassword(), account.getPasswordHash())) {
             int attempts = account.getFailedLoginAttempts() + 1;
             account.setFailedLoginAttempts(attempts);
             if (attempts >= maxFailedAttempts) {
-                account.setLockedUntil(LocalDateTime.now().plusMinutes(lockDurationMinutes));
+                account.setLockedUntil(now.plusMinutes(lockDurationMinutes));
                 auditLogger.log(account.getUsername(), "AUTO_LOCK_ACCOUNT", account.getAccountId(),
                         "Sai mật khẩu " + attempts + " lần liên tiếp");
             }
@@ -82,7 +90,6 @@ public class SignInController {
 
         String sessionId = UUID.randomUUID().toString();
         String jwt = authSecurityService.issueAccessToken(account, sessionId);
-        LocalDateTime now = LocalDateTime.now();
 
         userDB.saveSession(SignInSession.builder()
                 .sessionId(sessionId)

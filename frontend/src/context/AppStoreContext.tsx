@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { authApi } from '../api/auth.api';
+import { SESSION_EXPIRED_EVENT } from '../api/restHttpsClient';
 import {
   Account,
   Campaign,
@@ -508,6 +509,19 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setCurrentUser(null);
+      pushToast({
+        type: 'warning',
+        title: 'Phiên đăng nhập đã hết hạn',
+        description: 'Phiên quá 30 phút không hoạt động hoặc đã bị hủy. Vui lòng đăng nhập lại.',
+      });
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, [pushToast]);
 
   const enqueueNotification = useCallback(
     (recipientAccountId: string, title: string, content: string) => {

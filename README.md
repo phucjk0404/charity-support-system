@@ -83,6 +83,12 @@ Sau khi chạy xong, bạn có ngay 3 dịch vụ:
 
   # Hoặc chạy ngay bằng H2 in-memory (không cần Docker/MySQL):
   mvn spring-boot:run -Dspring-boot.run.profiles=h2
+
+  # (Tùy chọn demo kiến trúc phân tán 2 tiến trình theo AS03 Distribution & Run-time Architecture):
+  # Terminal A — ApplicationServerProcess (charity-api):
+  mvn spring-boot:run -Dspring-boot.run.profiles=dev,api
+  # Terminal B — NotificationWorkerProcess (notification-worker, Singleton, không mở cổng HTTP):
+  mvn spring-boot:run -Dspring-boot.run.profiles=dev,worker
   ```
 
 Khi Backend lên thành công (`port 8080`):
@@ -130,16 +136,18 @@ charity-support-system/
 │
 ├── backend/src/main/
 │   ├── resources/
-│   │   ├── application.yml               # Cấu hình chung (JWT, SMTP, CORS)
+│   │   ├── application.yml               # Cấu hình chung (Tomcat threads, HikariCP, Multipart 5MB, JWT, SMTP)
 │   │   ├── application-dev.yml           # Profile MySQL Docker
 │   │   ├── application-h2.yml            # Profile H2 in-memory (không cần Docker)
+│   │   ├── application-api.yml           # Profile tách tiến trình ApplicationServerProcess (charity-api)
+│   │   ├── application-worker.yml        # Profile tách tiến trình NotificationWorkerProcess (notification-worker)
 │   │   └── db/migration/
 │   │       ├── V1__init_schema.sql       # 16 bảng chuẩn hóa từ Database design.docx
 │   │       └── V2__seed_data.sql         # Dữ liệu mẫu khởi tạo
 │   └── java/com/ooad/charity/
-│       ├── config/                       # SecurityConfig, OpenApiConfig, DataSeeder
-│       ├── common/                       # ApiResponse, BusinessException, GlobalExceptionHandler, AuditLogger
-│       ├── security/                     # [Business Services::Security] AuthSecurityService, SecurityFilter
+│       ├── config/                       # SecurityConfig (401/403), RuntimeConcurrencyConfig (8 luồng), OpenApiConfig, DataSeeder
+│       ├── common/                       # ApiResponse, BusinessException (và AuditLogger tương thích ngược)
+│       ├── security/                     # [Business Services::Security] AuthSecurityService, SecurityFilter, AuditLogger
 │       ├── domain/                       # [Business Services::Domain] 14 JPA Entities (5 gói con)
 │       │   ├── user/                     # Account, SignInSession, Volunteer, Beneficiary, Notification
 │       │   ├── campaign/                 # Campaign, Donation, PaymentTransaction
@@ -153,9 +161,9 @@ charity-support-system/
 │       ├── external/                     # [ExternalSystemInterfaces + 2 Subsystems]
 │       │   ├── interfaces/               # IPaymentSystem, INotificationSystem
 │       │   ├── payment/                  # PaymentSystem (VietQR + HMAC-SHA256)
-│       │   └── notification/             # NotificationSystem (SMTP), NotificationQueue, NotificationWorker (@Async), RetryJob (@Scheduled)
-│       ├── utilities/                    # ReportExportService (xuất CSV UTF-8 BOM)
-│       └── application/                  # [Application Layer] 6 gói hoạt động / 14 Controllers
+│       │   └── notification/             # NotificationSystem (SMTP), NotificationQueue, NotificationWorker (luồng đơn)
+│       ├── utilities/                    # [Business Services::Utilities] ReportExportService (CSV UTF-8 BOM), RetryJob (luồng đơn + backoff), FileValidationHelper
+│       └── application/                  # [Application Layer] GlobalExceptionHandler + 6 gói hoạt động / 14 Controllers
 │           ├── useractivities/           # SignUpController, SignInController, CampaignLookupController
 │           ├── donoractivities/          # DonationController
 │           ├── volunteeractivities/      # VolunteerController

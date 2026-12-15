@@ -1,0 +1,12 @@
+# Profile "api" — ApplicationServerProcess (charity-api.jar) theo AS03 Distribution & Run-time Architecture.
+# Chạy tách riêng với tiến trình nền:
+#   mvn spring-boot:run -Dspring-boot.run.profiles=dev,api
+# NotificationQueue chỉ ghi bản ghi bền vững vào bảng notification (PENDING_RETRY) để tiến trình "worker" xử lý độc lập.
+spring:
+  application:
+    name: charity-api
+
+app:
+  runtime:
+    mode: api
+    worker-enabled: false

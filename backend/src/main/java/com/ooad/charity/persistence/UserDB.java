@@ -81,6 +81,14 @@ public class UserDB extends DB {
         return notificationRepository.findByRecipientAccountIdOrderByCreatedAtDesc(accountId);
     }
 
+    public Optional<Notification> getNotificationById(String notificationId) {
+        return notificationRepository.findById(notificationId);
+    }
+
+    public List<Notification> getAllNotifications() {
+        return notificationRepository.findAll();
+    }
+
     public List<Notification> findPendingRetryNotifications() {
         return notificationRepository.findByDeliveryStatus("PENDING_RETRY");
     }

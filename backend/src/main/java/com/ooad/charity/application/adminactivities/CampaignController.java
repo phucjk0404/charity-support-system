@@ -1,10 +1,10 @@
 package com.ooad.charity.application.adminactivities;
 
 import com.ooad.charity.common.ApiResponse;
-import com.ooad.charity.common.AuditLogger;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.Campaign;
 import com.ooad.charity.persistence.CampaignDB;
+import com.ooad.charity.security.AuditLogger;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
