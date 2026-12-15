@@ -193,6 +193,36 @@ Mỗi thành viên chọn **1 mảng**, tạo đúng **1 nhánh Git riêng** t�
 
 > **Lưu ý điểm chạm duy nhất giữa Mảng 4 & Mảng 5**: `ReviewSupportController` (Mảng 5) chỉ gọi `notificationQueue.enqueueReviewResult(...)` đã có sẵn từ Phase 0 — không cần đợi Mảng 4 sửa xong `NotificationWorker`.
 
+### Bảng đối chiếu chuẩn 20 Use Cases (`2.1`–`2.20`) theo `Use Case Design`
+
+> **Quy ước đồng bộ với `Use Case Design` & `Identify Design Elements` (AS03):**
+> - Số hiệu & tên 20 UC bên dưới là **bản chốt duy nhất** dùng chung cho báo cáo, biểu đồ và mã nguồn.
+> - **UC 2.14**: file `SupportReviewForm.tsx` trong mã nguồn (theo bảng ánh xạ `Identify Design Elements`) tương ứng với lớp biên `ReviewSupportForm` trong tài liệu `Use Case Design`.
+> - **UC 2.5 / 2.18 & UC 2.16**: mã nguồn tách thêm `DonationPaymentForm` (từ `DonationForm`) và `CampaignEditorForm` (từ `CampaignManagementForm`) theo `Identify Design Elements` để tiện triển khai UI.
+
+| Mã UC | Tên Use Case chuẩn (`Use Case Design`) | Mảng | Presentation Form(s) | Controller (`Application`) | Lưu ý luồng/slice cần khớp `Use Case Design` |
+| :---: | :--- | :---: | :--- | :--- | :--- |
+| **2.1** | Đăng nhập | 1 | `SignInForm` | `SignInController` | JWT + OTP 2FA (`ADMIN`/`ACCOUNTANT`), khóa 15p sau 5 lần sai, timeout 30p |
+| **2.2** | Đăng ký tài khoản | 1 | `SignUpForm` | `SignUpController` | Kiểm tra trùng `username`/`email`, khởi tạo hồ sơ `Volunteer`/`Beneficiary` nếu chọn vai trò tương ứng |
+| **2.3** | Quên mật khẩu | 1 | `ForgotPasswordForm` | `SignInController` | **Cần bổ sung API** xác minh tài khoản/email, gửi mã khôi phục qua `NotificationSystem` và đặt lại mật khẩu |
+| **2.4** | Tra cứu chiến dịch | 2 | `CampaignListForm`, `CampaignSearchForm`, `CampaignDetailForm` | `CampaignLookupController` | Công khai (không cần đăng nhập); tìm theo từ khóa/danh mục/trạng thái; xem chi tiết + sao kê thu–chi minh bạch |
+| **2.5** | Thực hiện quyên góp | 3 | `DonationForm` *(+ `DonationPaymentForm`)* | `DonationController` | Liệt kê CD mở quyên góp, khởi tạo `Donation` + `PaymentTransaction`, gọi `IPaymentSystem` |
+| **2.6** | Xem lịch sử quyên góp | 3 | `DonationHistoryForm`, `DonationDetailForm` | `DonationController` | Danh sách quyên góp của Nhà hảo tâm + **cần bổ sung API xem chi tiết** (`GET /api/donations/{donationId}`) |
+| **2.7** | Đăng ký tham gia chiến dịch | 4 | `VolunteerRegistrationForm` | `VolunteerController` | Đã hoàn thiện (Mảng 4): tải CD mở tuyển, nạp hồ sơ `Volunteer`, kiểm tra trùng & chỉ tiêu |
+| **2.8** | Xem danh sách chiến dịch đã đăng ký | 4 | `RegisteredCampaignListForm` | `VolunteerController` | Đã hoàn thiện (Mảng 4): danh sách + xem chi tiết đơn đăng ký |
+| **2.9** | Xem lịch sử tham gia | 4 | `ParticipationHistoryForm` | `VolunteerController` | Đã hoàn thiện (Mảng 4): danh sách + chi tiết + đánh dấu `COMPLETED` |
+| **2.10** | Đăng ký nhận hỗ trợ | 5 | `SupportRequestForm` | `RegisterSupportController` | **Cần bổ sung** danh sách CD mở hỗ trợ, chặn nộp trùng cùng chiến dịch, kiểm tra hạn mức/hồ sơ minh chứng |
+| **2.11** | Xem danh sách đăng ký nhận hỗ trợ | 5 | `SupportRequestListForm` | `ListSupportRequestsController` | Danh sách hồ sơ đã nộp + **cần bổ sung** xem chi tiết hồ sơ theo từng đơn |
+| **2.12** | Xem lịch sử nhận hỗ trợ | 5 | `SupportHistoryForm` | `SupportHistoryController` | Danh sách chứng từ `SupportReceipt` + **cần bổ sung** xem chi tiết chứng từ |
+| **2.13** | Quản lý người dùng | 2 | `UserManagementForm`, `UserEditForm` | `UserManagementController` | **Cần bổ sung** tìm kiếm/lọc theo `role` & `status`, xem chi tiết, cập nhật (kiểm tra trùng email, `@Version`), khóa/mở khóa có lý do |
+| **2.14** | Duyệt hồ sơ người thụ hưởng | 5 | `SupportReviewForm` *(`ReviewSupportForm` trong UCD)* | `ReviewSupportController` | Danh sách chờ duyệt + xem chi tiết; duyệt (tạo `SupportReceipt`, `@Version`) hoặc từ chối bắt buộc có lý do + gọi UC 2.19 |
+| **2.15** | Duyệt đăng ký tham gia chiến dịch | 4 | `VolunteerReviewForm` | `VolunteerController` | Đã hoàn thiện (Mảng 4): lọc trạng thái, duyệt (tăng `approvedVolunteers`, tạo `VolunteerParticipation`) / từ chối có lý do + gọi UC 2.19 |
+| **2.16** | Quản lý chiến dịch | 2 | `CampaignManagementForm` *(+ `CampaignEditorForm`)* | `CampaignController` | Xem/tìm kiếm, tạo mới, cập nhật (`endDate >= startDate`, `maxVolunteers >= approvedVolunteers`, `@Version`), kết thúc (`CLOSED`/`COMPLETED`); **không xóa chiến dịch**, chiến dịch đã kết thúc chỉ được xem |
+| **2.17** | Lập báo cáo tài chính | 5 | `FinancialReportForm` | `FinancialReportController` | Gọi UC 2.20 tổng hợp thu–chi theo phạm vi & khoảng ngày, lưu bảng trung gian `financial_report_donation`/`expense`, xem chi tiết & xuất CSV |
+| **2.18** | Thanh toán trực tuyến | 3 | `DonationPaymentForm` *(`DonationForm` trong UCD)* | `DonationController` + `PaymentSystem` | Tích hợp `IPaymentSystem` (VietQR), xác thực HMAC-SHA256 trên Webhook, chống xử lý trùng (Idempotency) & `RetryJob` |
+| **2.19** | Thông báo kết quả xét duyệt | 4 | *(Tích hợp trên `Layout` & `VolunteerReviewForm`)* | `NotifyReviewResultController` + `NotificationSystem` | Đã hoàn thiện (Mảng 4): hàng đợi bất đồng bộ `@Async`, gửi email SMTP/Mailpit, lưu `PENDING_RETRY` & cơ chế gửi lại |
+| **2.20** | Tổng hợp dữ liệu thu chi | 5 | *(Gọi từ `FinancialReportForm` / `FinancialReportController`)* | `IncomeExpenseAggregationController` | **Cần hoàn thiện** lọc tổng hợp thu–chi chính xác theo `campaignId` + `fromDate`/`toDate` và ghi nhận khoản chi `Expense` |
+
 ---
 
 ## 6. Danh sách REST API Endpoints hiện có
@@ -209,27 +239,26 @@ Tất cả endpoint đều trả về cấu trúc thống nhất `ApiResponse<T>
 
 | Nhóm | Method & Endpoint | Quyền (`@PreAuthorize`) | Use Case |
 | :--- | :--- | :--- | :--- |
-| **Auth** | `POST /api/auth/signup` | Public | UC 2.2 Đăng ký |
 | **Auth** | `POST /api/auth/signin` | Public | UC 2.1 Đăng nhập (trả JWT + yêu cầu OTP nếu Admin/Kế toán) |
-| **Campaign** | `GET /api/campaigns?keyword=&category=&status=` | Public | UC 2.4 Tra cứu & tìm kiếm chiến dịch |
-| **Campaign** | `GET /api/campaigns/{campaignId}` | Public | UC 2.4 Xem chi tiết chiến dịch |
+| **Auth** | `POST /api/auth/signup` | Public | UC 2.2 Đăng ký tài khoản |
+| **Auth** | *(Mảng 1 bổ sung)* `POST /api/auth/forgot-password` • `POST /api/auth/reset-password` | Public | UC 2.3 Quên mật khẩu (gửi mã khôi phục qua `NotificationSystem`) |
+| **Campaign** | `GET /api/campaigns?keyword=&category=&status=` • `GET /api/campaigns/{campaignId}` | Public | UC 2.4 Tra cứu, tìm kiếm & xem chi tiết chiến dịch |
 | **Donor** | `POST /api/donations` | `DONOR` | UC 2.5 Khởi tạo quyên góp + chuỗi QR |
-| **Donor** | `POST /api/payments/webhook/callback` | Public (HMAC) | UC 2.18 Webhook đối soát ACID + Idempotency |
-| **Donor** | `GET /api/donations/my-history` | `DONOR` | UC 2.6 Lịch sử quyên góp |
-| **Volunteer** | `POST /api/volunteers/registrations` | `VOLUNTEER` | UC 2.7 Đăng ký tham gia chiến dịch |
-| **Volunteer** | `GET /api/volunteers/registrations/my` | `VOLUNTEER` | UC 2.8 DS chiến dịch đã đăng ký |
-| **Volunteer** | `GET /api/volunteers/participations/my` | `VOLUNTEER` | UC 2.9 Lịch sử tham gia |
-| **Volunteer** | `GET /api/volunteers/registrations/pending` | `ADMIN` | UC 2.15 DS đơn tình nguyện chờ duyệt |
-| **Volunteer** | `POST /api/volunteers/registrations/{id}/review` | `ADMIN` | UC 2.15 + 2.19 Duyệt/Từ chối đơn TNV + gửi thông báo |
-| **Support** | `POST /api/support/requests` | `BENEFICIARY` | UC 2.10 Nộp hồ sơ nhận hỗ trợ |
-| **Support** | `GET /api/support/requests/my` | `BENEFICIARY` | UC 2.11 DS hồ sơ hỗ trợ đã gửi |
-| **Support** | `GET /api/support/history/my` | `BENEFICIARY` | UC 2.12 Lịch sử chứng từ nhận hỗ trợ |
+| **Donor** | `GET /api/donations/my-history` *(Mảng 3 bổ sung `GET /api/donations/{id}`)* | `DONOR` | UC 2.6 Xem lịch sử & chi tiết quyên góp |
+| **Donor** | `POST /api/payments/webhook/callback` | Public (HMAC) | UC 2.18 Thanh toán trực tuyến — Webhook đối soát ACID + Idempotency |
+| **Volunteer** | `GET /api/volunteers/campaigns/open` • `GET /api/volunteers/registrations/prepare` • `POST /api/volunteers/registrations` | `VOLUNTEER` | UC 2.7 Đăng ký tham gia chiến dịch |
+| **Volunteer** | `GET /api/volunteers/registrations/my` • `GET /api/volunteers/registrations/{id}` | `VOLUNTEER` / `ADMIN` | UC 2.8 Xem danh sách & chi tiết chiến dịch đã đăng ký |
+| **Volunteer** | `GET /api/volunteers/participations/my` • `GET /api/volunteers/participations/{id}` • `POST /api/volunteers/participations/{id}/complete` | `VOLUNTEER` / `ADMIN` | UC 2.9 Xem lịch sử tham gia & xác nhận hoàn thành |
+| **Support** | `POST /api/support/requests` | `BENEFICIARY` | UC 2.10 Đăng ký nhận hỗ trợ |
+| **Support** | `GET /api/support/requests/my` | `BENEFICIARY` | UC 2.11 Xem danh sách đăng ký nhận hỗ trợ |
+| **Support** | `GET /api/support/history/my` | `BENEFICIARY` | UC 2.12 Xem lịch sử nhận hỗ trợ |
 | **Admin** | `GET /api/admin/users` • `PUT /api/admin/users/{id}` • `POST /api/admin/users/{id}/toggle-lock` | `ADMIN` | UC 2.13 Quản lý người dùng |
+| **Admin** | `GET /api/admin/support-requests/pending` • `POST /api/admin/support-requests/{id}/review` | `ADMIN` | UC 2.14 + 2.19 Duyệt hồ sơ người thụ hưởng + gửi thông báo |
+| **Admin** | `GET /api/volunteers/registrations/pending` • `POST /api/volunteers/registrations/{id}/{approve,reject,review}` | `ADMIN` | UC 2.15 + 2.19 Duyệt đăng ký tham gia chiến dịch + gửi thông báo |
 | **Admin** | `POST /api/admin/campaigns` • `PUT /api/admin/campaigns/{id}` • `POST /api/admin/campaigns/{id}/close` | `ADMIN` | UC 2.16 Quản lý chiến dịch |
-| **Admin** | `GET /api/admin/support-requests/pending` • `POST /api/admin/support-requests/{id}/review` | `ADMIN` | UC 2.14 + 2.19 Duyệt hồ sơ hỗ trợ + gửi thông báo |
-| **Notification** | `GET /api/notifications/my` | Authenticated | UC 2.19 Hộp thư thông báo của người dùng |
-| **Finance** | `GET /api/finance/aggregation?campaignId=` • `POST /api/finance/aggregation/expenses` | `ACCOUNTANT` | UC 2.20 Tổng hợp thu chi & ghi nhận khoản chi |
+| **Notification** | `GET /api/notifications/my` • `GET /api/notifications/{all,pending-retry}` • `POST /api/notifications/{id}/retry` | Authenticated / `ADMIN` | UC 2.19 Thông báo kết quả xét duyệt & gửi lại khi `PENDING_RETRY` |
 | **Finance** | `GET /api/finance/reports` • `POST /api/finance/reports` • `GET /api/finance/reports/{id}/export` | `ACCOUNTANT` | UC 2.17 Lập & xuất CSV báo cáo tài chính |
+| **Finance** | `GET /api/finance/aggregation?campaignId=` • `POST /api/finance/aggregation/expenses` | `ACCOUNTANT` | UC 2.20 Tổng hợp dữ liệu thu chi & ghi nhận khoản chi |
 
 ---
 
