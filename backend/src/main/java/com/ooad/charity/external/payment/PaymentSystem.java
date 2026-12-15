@@ -1,5 +1,7 @@
 package com.ooad.charity.external.payment;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.PaymentTransaction;
 import com.ooad.charity.external.interfaces.IPaymentSystem;
@@ -28,6 +30,7 @@ import java.util.HexFormat;
 public class PaymentSystem implements IPaymentSystem {
 
     private final CampaignDB campaignDB;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.payment.hmac-secret:CharityPaymentGatewayWebhookSecret2026}")
     private String hmacSecret;
@@ -43,6 +46,7 @@ public class PaymentSystem implements IPaymentSystem {
      * Xác thực chữ ký HMAC-SHA256 từ cổng thanh toán (Bang_Chuan_Lop: PaymentTransaction.verifyCallbackSignature).
      * So sánh hằng thời gian để chống timing attack.
      */
+    @Override
     public boolean verifyCallbackSignature(String transactionId, BigDecimal amount, String signature) {
         if (transactionId == null || transactionId.isBlank() || amount == null || signature == null || signature.isBlank()) {
             return false;
@@ -52,6 +56,27 @@ public class PaymentSystem implements IPaymentSystem {
                 expected.getBytes(StandardCharsets.UTF_8),
                 signature.trim().toLowerCase().getBytes(StandardCharsets.UTF_8)
         );
+    }
+
+    @Override
+    public PaymentTransaction handlePaymentCallback(String callbackData) {
+        if (callbackData == null || callbackData.isBlank()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Dữ liệu phản hồi từ cổng thanh toán bị rỗng.");
+        }
+        try {
+            JsonNode root = objectMapper.readTree(callbackData);
+            String transactionId = root.path("transactionId").asText("");
+            BigDecimal amount = root.has("amount") && !root.get("amount").isNull()
+                    ? new BigDecimal(root.get("amount").asText())
+                    : null;
+            String status = root.path("status").asText("");
+            String signature = root.path("signature").asText("");
+            return handlePaymentCallback(transactionId, amount, status, signature);
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Định dạng dữ liệu phản hồi cổng thanh toán không hợp lệ.");
+        }
     }
 
     @Override

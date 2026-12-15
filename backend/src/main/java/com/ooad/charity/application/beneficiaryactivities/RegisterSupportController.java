@@ -6,6 +6,7 @@ import com.ooad.charity.domain.campaign.Campaign;
 import com.ooad.charity.domain.support.SupportRequest;
 import com.ooad.charity.persistence.CampaignDB;
 import com.ooad.charity.persistence.SupportDB;
+import com.ooad.charity.utilities.FileValidationHelper;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -33,6 +34,7 @@ public class RegisterSupportController {
 
     private final SupportDB supportDB;
     private final CampaignDB campaignDB;
+    private final FileValidationHelper fileValidationHelper;
 
     @PostMapping("/requests")
     @PreAuthorize("hasRole('BENEFICIARY')")
@@ -45,6 +47,13 @@ public class RegisterSupportController {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy chiến dịch."));
         if (!"OPEN".equalsIgnoreCase(campaign.getStatus()) || !campaign.isAcceptingSupportRequests()) {
             throw new BusinessException("Chiến dịch hiện không tiếp nhận hồ sơ hỗ trợ.");
+        }
+        if (supportDB.hasExistingRequest(auth.getName(), campaign.getCampaignId())) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Bạn đã gửi hồ sơ đăng ký nhận hỗ trợ cho chiến dịch này trước đó.");
+        }
+        if (req.getEvidenceDocumentUrl() != null && !req.getEvidenceDocumentUrl().isBlank()) {
+            fileValidationHelper.validateEvidenceReference(req.getEvidenceDocumentUrl());
         }
 
         SupportRequest entity = SupportRequest.builder()

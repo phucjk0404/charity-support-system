@@ -1,5 +1,6 @@
 package com.ooad.charity.domain.user;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -21,6 +22,7 @@ public class Account {
     @Column(name = "username", length = 50, nullable = false, unique = true)
     private String username;
 
+    @JsonIgnore
     @Column(name = "password_hash", length = 255, nullable = false)
     private String passwordHash;
 
@@ -48,6 +50,7 @@ public class Account {
     @Column(name = "lock_reason", length = 255)
     private String lockReason;
 
+    @JsonIgnore
     @Column(name = "totp_secret", length = 64)
     private String totpSecret;
 

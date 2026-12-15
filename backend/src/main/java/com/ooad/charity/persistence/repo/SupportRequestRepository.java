@@ -8,4 +8,5 @@ import java.util.List;
 public interface SupportRequestRepository extends JpaRepository<SupportRequest, String> {
     List<SupportRequest> findByBeneficiaryIdOrderBySubmittedAtDesc(String beneficiaryId);
     List<SupportRequest> findByReviewStatusOrderBySubmittedAtAsc(String reviewStatus);
+    boolean existsByBeneficiaryIdAndCampaignId(String beneficiaryId, String campaignId);
 }

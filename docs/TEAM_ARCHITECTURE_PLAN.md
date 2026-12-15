@@ -1,6 +1,6 @@
 # Kiến Trúc Project, Phân Công Nhóm 5, Quy Trình Git & Môi Trường Dev Live-Reload
 
-> Dựa trên toàn bộ bộ tài liệu thiết kế trong `Assignment 03/Report` ([Architecture Handbook.docx](file:///c:/OOAD/Assignment%2003/Report/Architecture%20Handbook.docx), [Identify Design Elements.docx](file:///c:/OOAD/Assignment%2003/Report/Identify%20Design%20Elements.docx), [Describe the Run-time Architecture.docx](file:///c:/OOAD/Assignment%2003/Report/Describe%20the%20Run-time%20Architecture.docx), [Describe Distribution Architecture.docx](file:///c:/OOAD/Assignment%2003/Report/Describe%20Distribution%20Architecture.docx), [Database design.docx](file:///c:/OOAD/Assignment%2003/Report/Database%20design.docx)) và sơ đồ [Entity Relationship Diagram1.png](file:///c:/OOAD/Entity%20Relationship%20Diagram1.png).
+> Dựa trên toàn bộ bộ tài liệu thiết kế trong **AS01** (`Use Case Model`, `Supplementary Specification`), **AS02** (`Architectural Analysis`, `Use Case Analysis`) và **AS03** (`Architecture Handbook`, `Identify Design Elements`, `Describe the Run-time Architecture`, `Describe Distribution Architecture`, `Database Design`, `Subsystem Design`, `Use Case Design`).
 
 ---
 
@@ -16,15 +16,21 @@ flowchart LR
         UI --> HTTP
     end
 
-    subgraph Server["Server Node (Spring Boot 3 :8080)"]
-        Filter["SecurityFilter (JWT + RBAC)"]
-        App["Application Layer (6 Activity Packages / 14 Controllers)"]
-        Biz["Business Services (Domain, Persistence DAO, Security, Utilities)"]
-        SubPay["PaymentSystem (IPaymentSystem)"]
-        SubNoti["NotificationSystem (INotificationSystem + Async Queue)"]
-        Filter --> App --> Biz
-        App --> SubPay
-        App --> SubNoti
+    subgraph Server["Application Server Node (JVM / Spring Boot 3.3.5 — 2 tiến trình)"]
+        subgraph ApiProc["ApplicationServerProcess (charity-api / profile: api)"]
+            Filter["SecurityFilter (JWT 30p/24h + 401/403 RBAC)"]
+            App["Application Layer (GlobalExceptionHandler + 6 Activity Packages / 14 Controllers)"]
+            Biz["Business Services (Domain, Persistence DAO, Security + AuditLogger, Utilities)"]
+            SubPay["PaymentSystem (IPaymentSystem — HMAC-SHA256)"]
+            Filter --> App --> Biz
+            App --> SubPay
+        end
+        subgraph WorkerProc["NotificationWorkerProcess Singleton (notification-worker / profile: worker)"]
+            Queue["NotificationQueue -> NotificationWorker (1) & RetryJob (1)"]
+            SubNoti["NotificationSystem (INotificationSystem)"]
+            Queue --> SubNoti
+        end
+        App -.->|"Async durable queue"| Queue
     end
 
     subgraph Infra["Database & External Services"]
@@ -54,20 +60,23 @@ charity-support-system/
 │   ├── pom.xml
 │   └── src/main/
 │       ├── resources/
-│       │   ├── application.yml           # Cấu hình chung
+│       │   ├── application.yml           # Cấu hình chung (Tomcat threads, HikariCP, Multipart 5MB, JWT, SMTP)
 │       │   ├── application-dev.yml       # Profile chạy MySQL Docker (mặc định)
 │       │   ├── application-h2.yml        # Profile chạy H2 in-memory (máy yếu không cài Docker)
+│       │   ├── application-api.yml       # Profile tách tiến trình ApplicationServerProcess (charity-api)
+│       │   ├── application-worker.yml    # Profile tách tiến trình NotificationWorkerProcess (notification-worker)
 │       │   └── db/migration/
 │       │       ├── V1__init_schema.sql   # 16 bảng chuẩn hóa từ ERD
 │       │       └── V2__seed_data.sql     # 5 tài khoản mẫu (5 vai trò) + chiến dịch mẫu
 │       └── java/com/ooad/charity/
 │           ├── CharityApplication.java
-│           ├── config/                   # SecurityConfig, CorsConfig, AsyncConfig, OpenApiConfig
-│           ├── common/                   # ApiResponse, GlobalExceptionHandler, AuditLogger, ErrorCode
+│           ├── config/                   # SecurityConfig (401/403), RuntimeConcurrencyConfig (8 luồng), OpenApiConfig, DataSeeder
+│           ├── common/                   # ApiResponse, BusinessException (và AuditLogger tương thích ngược)
 │           │
 │           ├── security/                 # [Business Services::Security]
-│           │   ├── AuthSecurityService.java   # BCrypt, JWT, TOTP OTP, lock 15p sau 5 lần sai
-│           │   └── SecurityFilter.java        # JwtAuthenticationFilter + check session 30p/24h
+│           │   ├── AuthSecurityService.java   # BCrypt, strong password, JWT, TOTP OTP, lock 15p sau 5 lần sai
+│           │   ├── SecurityFilter.java        # JwtAuthenticationFilter + check session 30p/24h
+│           │   └── AuditLogger.java           # Nhật ký kiểm toán bảo mật & nghiệp vụ
 │           │
 │           ├── domain/                   # [Business Services::Domain] - 14 Entities (5 gói con)
 │           │   ├── user/                 # Account, SignInSession, Volunteer, Beneficiary, Notification
@@ -89,13 +98,16 @@ charity-support-system/
 │           │   ├── interfaces/
 │           │   │   ├── IPaymentSystem.java
 │           │   │   └── INotificationSystem.java
-│           │   ├── payment/              # «subsystem» PaymentSystem + MockGatewayController
-│           │   └── notification/         # «subsystem» NotificationSystem + NotificationQueue + Worker + RetryJob
+│           │   ├── payment/              # «subsystem» PaymentSystem (VietQR + HMAC-SHA256)
+│           │   └── notification/         # «subsystem» NotificationSystem + NotificationQueue + NotificationWorker (luồng đơn)
 │           │
 │           ├── utilities/                # [Business Services::Utilities]
-│           │   └── ReportExportService.java   # Xuất báo cáo tài chính CSV/Excel/PDF
+│           │   ├── ReportExportService.java   # Xuất báo cáo tài chính CSV UTF-8 BOM
+│           │   ├── RetryJob.java              # Tác vụ định kỳ đơn luồng RetryJob (1) + backoff
+│           │   └── FileValidationHelper.java  # Kiểm tra tệp minh chứng ảnh/PDF <= 5MB (AS01 Mục 7.2.1)
 │           │
-│           └── application/              # [Application Layer] - 6 gói hoạt động (14 Controllers)
+│           └── application/              # [Application Layer] - GlobalExceptionHandler + 6 gói hoạt động (14 Controllers)
+│               ├── GlobalExceptionHandler.java
 │               ├── useractivities/       # SignUpController, SignInController, CampaignLookupController + dto/
 │               ├── donoractivities/      # DonationController + dto/
 │               ├── volunteeractivities/  # VolunteerController + dto/

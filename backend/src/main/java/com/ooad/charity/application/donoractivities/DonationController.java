@@ -49,6 +49,9 @@ public class DonationController {
         }
 
         BigDecimal initialAmount = req.getAmount() != null ? req.getAmount() : BigDecimal.ZERO;
+        if (req.getAmount() != null && req.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Số tiền quyên góp phải lớn hơn 0.");
+        }
         String txnId = "TXN-QR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         String donationId = "DON-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         LocalDateTime now = LocalDateTime.now();
@@ -83,10 +86,18 @@ public class DonationController {
         ));
     }
 
-    /** Webhook đối soát từ Cổng thanh toán — đảm bảo giao dịch ACID + Idempotency + khóa lạc quan @Version. */
+    /**
+     * Webhook đối soát từ Cổng thanh toán — đúng trình tự Architecture Handbook Mục 2.3.4.3:
+     * 1) Xác thực chữ ký HMAC-SHA256 trước, 2) Kiểm tra Idempotency chống trùng, 3) Cập nhật ACID + khóa lạc quan @Version.
+     */
     @PostMapping("/payments/webhook/callback")
     @Transactional
     public ApiResponse<PaymentTransaction> handlePaymentCallback(@Valid @RequestBody PaymentCallbackRequest req) {
+        if (!paymentSystem.verifyCallbackSignature(req.getTransactionId(), req.getAmount(), req.getSignature())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Chữ ký HMAC-SHA256 phản hồi từ cổng thanh toán không hợp lệ.");
+        }
+
         if (campaignDB.isAlreadyProcessed(req.getTransactionId())) {
             return ApiResponse.ok("Giao dịch đã được xử lý trước đó (Idempotent).",
                     campaignDB.getPaymentTransaction(req.getTransactionId()).orElseThrow());

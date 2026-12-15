@@ -26,6 +26,10 @@ public class UserDB extends DB {
         return accountRepository.existsByUsernameIgnoreCaseOrEmailIgnoreCase(username, email);
     }
 
+    public boolean isEmailUsedByOther(String email, String excludeAccountId) {
+        return email != null && accountRepository.existsByEmailIgnoreCaseAndAccountIdNot(email.trim(), excludeAccountId);
+    }
+
     public Optional<Account> findByUsernameOrEmail(String identifier) {
         return accountRepository.findByUsernameIgnoreCase(identifier)
                 .or(() -> accountRepository.findByEmailIgnoreCase(identifier));
@@ -70,6 +74,17 @@ public class UserDB extends DB {
 
     public Optional<SignInSession> getSessionById(String sessionId) {
         return sessionRepository.findById(sessionId);
+    }
+
+    @Transactional
+    public void invalidateSessionsByAccount(String accountId) {
+        List<SignInSession> activeSessions = sessionRepository.findByAccountIdAndActiveTrue(accountId);
+        for (SignInSession session : activeSessions) {
+            session.setActive(false);
+        }
+        if (!activeSessions.isEmpty()) {
+            sessionRepository.saveAll(activeSessions);
+        }
     }
 
     @Transactional

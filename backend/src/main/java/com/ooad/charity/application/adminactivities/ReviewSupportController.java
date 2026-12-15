@@ -2,10 +2,12 @@ package com.ooad.charity.application.adminactivities;
 
 import com.ooad.charity.common.ApiResponse;
 import com.ooad.charity.common.BusinessException;
+import com.ooad.charity.domain.campaign.Campaign;
 import com.ooad.charity.domain.support.SupportReceipt;
 import com.ooad.charity.domain.support.SupportRequest;
-import com.ooad.charity.external.notification.NotificationQueue;
+import com.ooad.charity.persistence.CampaignDB;
 import com.ooad.charity.persistence.SupportDB;
+import com.ooad.charity.security.AuditLogger;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,7 +22,7 @@ import java.util.UUID;
 
 /**
  * ReviewSupportController — Application::AdminActivities (UC 2.14: Duyệt hồ sơ người thụ hưởng).
- * Sở hữu: Mảng 5 (gọi NotificationQueue của Mảng 4 qua interface có sẵn từ Phase 0).
+ * Sở hữu: Mảng 5 (kích hoạt UC 2.19 qua NotifyReviewResultController.notifySupportReviewResult).
  */
 @RestController
 @RequestMapping("/api/admin/support-requests")
@@ -29,7 +31,9 @@ import java.util.UUID;
 public class ReviewSupportController {
 
     private final SupportDB supportDB;
-    private final NotificationQueue notificationQueue;
+    private final CampaignDB campaignDB;
+    private final NotifyReviewResultController notifyReviewResultController;
+    private final AuditLogger auditLogger;
 
     @GetMapping("/pending")
     public ApiResponse<List<SupportRequest>> listPending() {
@@ -48,6 +52,10 @@ public class ReviewSupportController {
         if (!"PENDING".equalsIgnoreCase(entity.getReviewStatus())) {
             throw new BusinessException(HttpStatus.CONFLICT, "Hồ sơ hỗ trợ đã được xét duyệt trước đó.");
         }
+        if (!req.isApprove() && (req.getRejectionReason() == null || req.getRejectionReason().isBlank())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Khi từ chối hồ sơ người thụ hưởng bắt buộc phải nhập lý do từ chối.");
+        }
 
         LocalDateTime now = LocalDateTime.now();
         entity.setReviewedAt(now);
@@ -65,18 +73,25 @@ public class ReviewSupportController {
                     .build());
         } else {
             entity.setReviewStatus("REJECTED");
-            entity.setRejectionReason(req.getRejectionReason());
+            entity.setRejectionReason(req.getRejectionReason().trim());
         }
 
         SupportRequest saved = supportDB.saveRequest(entity);
+        String campaignName = campaignDB.getCampaignById(saved.getCampaignId())
+                .map(Campaign::getCampaignName)
+                .orElse(saved.getCampaignId());
 
-        // Phát thông báo bất đồng bộ (UC 2.19)
-        notificationQueue.enqueueReviewResult(
+        auditLogger.log(auth.getName(),
+                req.isApprove() ? "APPROVE_SUPPORT_REQUEST" : "REJECT_SUPPORT_REQUEST",
+                saved.getRequestId(),
+                req.isApprove() ? "amount=" + saved.getRequestedAmount() : "reason=" + saved.getRejectionReason());
+
+        // Phát thông báo bất đồng bộ (UC 2.19) sau khi giao dịch commit
+        notifyReviewResultController.notifySupportReviewResult(
                 saved.getBeneficiaryId(),
-                req.isApprove() ? "Hồ sơ hỗ trợ đã được phê duyệt" : "Hồ sơ hỗ trợ chưa được phê duyệt",
-                req.isApprove()
-                        ? "Hồ sơ " + saved.getRequestId() + " đã được duyệt hỗ trợ."
-                        : "Hồ sơ " + saved.getRequestId() + " bị từ chối. Lý do: " + req.getRejectionReason()
+                campaignName,
+                req.isApprove(),
+                saved.getRejectionReason()
         );
 
         return ApiResponse.ok("Đã lưu kết quả thẩm định hồ sơ.", saved);

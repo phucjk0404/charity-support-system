@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -311,6 +312,86 @@ class SecurityAndPaymentFoundationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.paymentStatus").value("SUCCESS"));
+
+        // Forged callback on already-processed txnId MUST still fail HMAC check FIRST (400, not 200 idempotent!)
+        mockMvc.perform(post("/api/payments/webhook/callback")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "transactionId", txnId,
+                                "amount", 50000,
+                                "status", "SUCCESS",
+                                "signature", "forged-after-success"
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        // Exact UML signature IPaymentSystem.handlePaymentCallback(String callbackData) works cleanly
+        String rawJson = objectMapper.writeValueAsString(Map.of(
+                "transactionId", txnId,
+                "amount", 50000,
+                "status", "SUCCESS",
+                "signature", validSig
+        ));
+        assertThat(paymentSystem.handlePaymentCallback(rawJson).getPaymentStatus()).isEqualTo("SUCCESS");
+    }
+
+    @Test
+    void as01Constraints_hideAccountSecrets_blockSelfLock_andGuardSupportRequests() throws Exception {
+        String adminToken = signInAndGetToken("admin", "MatKhau123", "123456");
+
+        // AS01 Mục 7.2.2 / 7.4.1: passwordHash and totpSecret must NEVER be leaked in JSON
+        MvcResult usersRes = mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String usersJson = usersRes.getResponse().getContentAsString();
+        assertThat(usersJson).doesNotContain("passwordHash");
+        assertThat(usersJson).doesNotContain("totpSecret");
+
+        // AS01 Mục 8: Admin cannot self-lock
+        mockMvc.perform(post("/api/admin/users/ACC-ADMIN-01/toggle-lock")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "Test self lock"))))
+                .andExpect(status().isBadRequest());
+
+        // AS01 Mục 8: Duplicate email rejected with 409 Conflict
+        mockMvc.perform(put("/api/admin/users/ACC-DONOR-01")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", "admin@ketnoiyeuthuong.vn"))))
+                .andExpect(status().isConflict());
+
+        // AS01 Mục 8: Rejecting support request without reason returns 400 Bad Request
+        mockMvc.perform(post("/api/admin/support-requests/SREQ-001/review")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("approve", false, "rejectionReason", "  "))))
+                .andExpect(status().isBadRequest());
+
+        // AS01 Mục 8 & 7.2.1: Beneficiary cannot submit duplicate request for CMP-2026-01 (SREQ-001 seeded)
+        // and invalid evidence file extension is rejected with 400
+        String benToken = signInAndGetToken("nguoithuhuong", "MatKhau123", null);
+        mockMvc.perform(post("/api/support/requests")
+                        .header("Authorization", "Bearer " + benToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "campaignId", "CMP-2026-01",
+                                "circumstanceDetail", "Nộp trùng chiến dịch",
+                                "evidenceDocumentUrl", "minh-chung.pdf",
+                                "requestedAmount", 500000
+                        ))))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(post("/api/support/requests")
+                        .header("Authorization", "Bearer " + benToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "campaignId", "CMP-2026-02",
+                                "circumstanceDetail", "Tệp không hợp lệ",
+                                "evidenceDocumentUrl", "virus.exe",
+                                "requestedAmount", 500000
+                        ))))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

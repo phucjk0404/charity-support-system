@@ -38,6 +38,10 @@ public class SupportDB extends DB {
         return requestRepository.findByReviewStatusOrderBySubmittedAtAsc("PENDING");
     }
 
+    public boolean hasExistingRequest(String beneficiaryId, String campaignId) {
+        return requestRepository.existsByBeneficiaryIdAndCampaignId(beneficiaryId, campaignId);
+    }
+
     @Transactional
     public SupportReceipt saveReceipt(SupportReceipt receipt) {
         return receiptRepository.save(receipt);

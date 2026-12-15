@@ -42,9 +42,15 @@ public class UserManagementController {
     ) {
         Account acc = userDB.getAccountById(accountId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
-        if (req.getFullName() != null) acc.setFullName(req.getFullName());
-        if (req.getEmail() != null) acc.setEmail(req.getEmail());
-        if (req.getPhoneNumber() != null) acc.setPhoneNumber(req.getPhoneNumber());
+        if (req.getEmail() != null && !req.getEmail().isBlank()) {
+            String normalizedEmail = req.getEmail().trim();
+            if (userDB.isEmailUsedByOther(normalizedEmail, accountId)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "Địa chỉ email đã được sử dụng bởi tài khoản khác.");
+            }
+            acc.setEmail(normalizedEmail);
+        }
+        if (req.getFullName() != null) acc.setFullName(req.getFullName().trim());
+        if (req.getPhoneNumber() != null) acc.setPhoneNumber(req.getPhoneNumber().trim());
         if (req.getRole() != null) acc.setRole(req.getRole().toUpperCase());
 
         Account saved = userDB.saveAccount(acc);
@@ -62,9 +68,18 @@ public class UserManagementController {
         Account acc = userDB.getAccountById(accountId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
         boolean locking = !"LOCKED".equalsIgnoreCase(acc.getStatus());
+        if (locking && accountId.equals(auth.getName())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Quản trị viên không được phép tự khóa tài khoản của chính mình đang đăng nhập.");
+        }
+        if (locking && (req == null || req.getReason() == null || req.getReason().isBlank())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Vui lòng nhập lý do khi khóa tài khoản.");
+        }
         acc.setStatus(locking ? "LOCKED" : "ACTIVE");
-        acc.setLockReason(locking ? (req != null ? req.getReason() : "Khóa bởi Quản trị viên") : null);
-        if (!locking) {
+        acc.setLockReason(locking ? req.getReason().trim() : null);
+        if (locking) {
+            userDB.invalidateSessionsByAccount(accountId);
+        } else {
             acc.setFailedLoginAttempts(0);
             acc.setLockedUntil(null);
         }
