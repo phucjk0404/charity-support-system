@@ -29,8 +29,12 @@ public class UserManagementController {
     private final AuditLogger auditLogger;
 
     @GetMapping
-    public ApiResponse<List<Account>> listAccounts() {
-        return ApiResponse.ok(userDB.getAllAccounts());
+    public ApiResponse<List<Account>> listAccounts(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String status
+    ) {
+        return ApiResponse.ok(userDB.searchAccounts(keyword, role, status));
     }
 
     @PutMapping("/{accountId}")

@@ -115,7 +115,7 @@ export const VolunteerReviewForm: React.FC = () => {
       pushToast({
         type: 'success',
         title: 'Đã chấp thuận đơn tình nguyện viên',
-        description: 'NotificationProcess đã đẩy email thông báo bất đồng bộ (UC 2.19).',
+        description: 'NotificationWorkerProcess đã đẩy email thông báo bất đồng bộ (UC 2.19).',
       });
       await loadData();
     } catch (err) {

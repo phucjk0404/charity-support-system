@@ -37,7 +37,7 @@ class WorkerProfileSmokeTest {
     private INotificationSystem notificationSystem;
 
     @Test
-    void workerProfile_bootsWithoutWebServerAndWiresNotificationProcessComponents() {
+    void workerProfile_bootsWithoutWebServerAndWiresNotificationWorkerProcessComponents() {
         assertThat(notificationQueue).isNotNull();
         assertThat(notificationWorker).isNotNull();
         assertThat(retryJob).isNotNull();

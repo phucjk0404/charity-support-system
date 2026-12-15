@@ -43,6 +43,21 @@ public class UserDB extends DB {
         return accountRepository.findAll();
     }
 
+    /** Tìm kiếm & lọc tài khoản theo keyword / role / status (Architecture Handbook Bảng 4). */
+    public List<Account> searchAccounts(String keyword, String role, String status) {
+        String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim().toLowerCase();
+        String roleFilter = (role == null || role.isBlank() || "ALL".equalsIgnoreCase(role)) ? null : role.trim();
+        String statusFilter = (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status)) ? null : status.trim();
+        return accountRepository.findAll().stream()
+                .filter(a -> roleFilter == null || roleFilter.equalsIgnoreCase(a.getRole()))
+                .filter(a -> statusFilter == null || statusFilter.equalsIgnoreCase(a.getStatus()))
+                .filter(a -> kw == null
+                        || (a.getUsername() != null && a.getUsername().toLowerCase().contains(kw))
+                        || (a.getFullName() != null && a.getFullName().toLowerCase().contains(kw))
+                        || (a.getEmail() != null && a.getEmail().toLowerCase().contains(kw)))
+                .toList();
+    }
+
     @Transactional
     public Account insert(Account account) {
         return accountRepository.save(account);
@@ -50,6 +65,12 @@ public class UserDB extends DB {
 
     @Transactional
     public Account saveAccount(Account account) {
+        return accountRepository.save(account);
+    }
+
+    /** Phương thức chuẩn Architecture Handbook Bảng 4 (UserDB.update). */
+    @Transactional
+    public Account update(Account account) {
         return accountRepository.save(account);
     }
 

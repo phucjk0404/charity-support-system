@@ -226,7 +226,7 @@ public class VolunteerService {
         auditLogger.log(adminId, "APPROVE_VOLUNTEER_REGISTRATION", saved.getRegistrationId(),
                 "campaignId=" + campaign.getCampaignId());
 
-        // Đẩy thông báo bất đồng bộ sang NotificationProcess (UC 2.19)
+        // Đẩy thông báo bất đồng bộ sang NotificationWorkerProcess (UC 2.19)
         notifyReviewResultController.notifyReviewResult(
                 saved.getVolunteerId(),
                 campaign.getCampaignName(),
@@ -267,7 +267,7 @@ public class VolunteerService {
         auditLogger.log(adminId, "REJECT_VOLUNTEER_REGISTRATION", saved.getRegistrationId(),
                 "reason=" + saved.getRejectionReason());
 
-        // Đẩy thông báo bất đồng bộ sang NotificationProcess (UC 2.19)
+        // Đẩy thông báo bất đồng bộ sang NotificationWorkerProcess (UC 2.19)
         notifyReviewResultController.notifyReviewResult(
                 saved.getVolunteerId(),
                 campaignName,

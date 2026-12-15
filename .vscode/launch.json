@@ -14,6 +14,20 @@
       "request": "launch",
       "mainClass": "com.ooad.charity.CharityApplication",
       "vmArgs": "-Dspring.profiles.active=dev"
+    },
+    {
+      "type": "java",
+      "name": "Run ApplicationServerProcess (MySQL — dev,api)",
+      "request": "launch",
+      "mainClass": "com.ooad.charity.CharityApplication",
+      "vmArgs": "-Dspring.profiles.active=dev,api"
+    },
+    {
+      "type": "java",
+      "name": "Run NotificationWorkerProcess (MySQL — dev,worker)",
+      "request": "launch",
+      "mainClass": "com.ooad.charity.CharityApplication",
+      "vmArgs": "-Dspring.profiles.active=dev,worker"
     }
   ]
 }

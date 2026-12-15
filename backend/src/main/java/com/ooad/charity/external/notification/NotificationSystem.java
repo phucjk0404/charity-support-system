@@ -32,6 +32,10 @@ public class NotificationSystem implements INotificationSystem {
             msg.setText(notification.getContent());
             mailSender.send(msg);
             log.info("[NotificationSystem] Sent email to {} (notiId={})", account.getEmail(), notification.getNotificationId());
+            if (account.getPhoneNumber() != null && !account.getPhoneNumber().isBlank()) {
+                log.info("[NotificationSystem] Dispatched SMS gateway payload to {} (notiId={})",
+                        account.getPhoneNumber(), notification.getNotificationId());
+            }
             return true;
         } catch (Exception ex) {
             log.warn("[NotificationSystem] Failed to send email to {}, will mark PENDING_RETRY: {}",

@@ -786,6 +786,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (payload.requestedAmount <= 0) {
         return { ok: false, error: 'Số tiền đề nghị hỗ trợ phải lớn hơn 0.' };
       }
+      const dup = supportRequests.some(
+        (r) => r.campaignId === payload.campaignId && r.beneficiaryId === currentUser.accountId
+      );
+      if (dup) {
+        return { ok: false, error: 'Bạn đã gửi hồ sơ đăng ký nhận hỗ trợ cho chiến dịch này trước đó.' };
+      }
       const newReq: SupportRequest = {
         requestId: `SREQ-${Date.now().toString().slice(-4)}`,
         campaignId: payload.campaignId,
@@ -807,7 +813,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       return { ok: true };
     },
-    [currentUser, pushToast]
+    [currentUser, pushToast, supportRequests]
   );
 
   const updateAccountInfo = useCallback(
@@ -822,6 +828,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const toggleAccountLock = useCallback(
     (accountId: string, reason?: string) => {
+      if (currentUser && currentUser.accountId === accountId) {
+        pushToast({
+          type: 'error',
+          title: 'Không thể tự khóa tài khoản đang đăng nhập',
+        });
+        return;
+      }
       setAccounts((prev) =>
         prev.map((a) => {
           if (a.accountId !== accountId) return a;
@@ -837,7 +850,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       );
       pushToast({ type: 'info', title: 'Đã cập nhật trạng thái khóa/mở khóa tài khoản' });
     },
-    [pushToast]
+    [currentUser, pushToast]
   );
 
   const createCampaign: AppStoreContextValue['createCampaign'] = useCallback(
@@ -862,12 +875,20 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const updateCampaign = useCallback(
     (campaignId: string, patch: Partial<Campaign>) => {
+      const target = campaigns.find((c) => c.campaignId === campaignId);
+      if (target && target.status !== 'OPEN') {
+        pushToast({
+          type: 'error',
+          title: 'Không thể cập nhật chiến dịch đã kết thúc',
+        });
+        return;
+      }
       setCampaigns((prev) =>
         prev.map((c) => (c.campaignId === campaignId ? { ...c, ...patch, version: c.version + 1 } : c))
       );
       pushToast({ type: 'success', title: 'Đã lưu thay đổi chiến dịch' });
     },
-    [pushToast]
+    [campaigns, pushToast]
   );
 
   const closeCampaign = useCallback(
@@ -896,6 +917,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const reg = volunteerRegistrations.find((r) => r.registrationId === registrationId);
       if (!reg || reg.reviewStatus !== 'PENDING') return;
       const camp = campaigns.find((c) => c.campaignId === reg.campaignId);
+      if (approve && camp && camp.approvedVolunteers >= camp.maxVolunteers) {
+        pushToast({
+          type: 'error',
+          title: 'Chiến dịch đã đủ chỉ tiêu tình nguyện viên',
+        });
+        return;
+      }
       const now = new Date().toISOString();
 
       setVolunteerRegistrations((prev) =>
@@ -947,7 +975,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       pushToast({
         type: approve ? 'success' : 'info',
         title: approve ? 'Đã chấp thuận đơn tình nguyện viên' : 'Đã từ chối đơn tình nguyện viên',
-        description: 'NotificationProcess đã gửi thông báo bất đồng bộ tới người đăng ký.',
+        description: 'NotificationWorkerProcess đã gửi thông báo bất đồng bộ tới người đăng ký.',
       });
     },
     [campaigns, currentUser, enqueueNotification, pushToast, volunteerRegistrations]
