@@ -1,17 +1,18 @@
 package com.ooad.charity.application.useractivities;
 
+import com.ooad.charity.application.useractivities.dto.CampaignDetailDTO;
+import com.ooad.charity.application.useractivities.dto.CampaignOverviewStatsDTO;
+import com.ooad.charity.application.useractivities.dto.CampaignSummaryDTO;
+import com.ooad.charity.application.useractivities.service.CampaignLookupService;
 import com.ooad.charity.common.ApiResponse;
-import com.ooad.charity.common.BusinessException;
-import com.ooad.charity.domain.campaign.Campaign;
-import com.ooad.charity.persistence.CampaignDB;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 /**
  * CampaignLookupController — Application::UserActivities (UC 2.4: Tra cứu chiến dịch).
+ * Công khai cho mọi người dùng (không yêu cầu đăng nhập).
  * Sở hữu: Mảng 2.
  */
 @RestController
@@ -19,21 +20,29 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CampaignLookupController {
 
-    private final CampaignDB campaignDB;
+    private final CampaignLookupService campaignLookupService;
 
     @GetMapping
-    public ApiResponse<List<Campaign>> searchCampaigns(
+    public ApiResponse<List<CampaignSummaryDTO>> searchCampaigns(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String status
     ) {
-        return ApiResponse.ok(campaignDB.searchCampaigns(keyword, category, status));
+        return ApiResponse.ok(campaignLookupService.searchCampaigns(keyword, category, status));
+    }
+
+    @GetMapping("/overview")
+    public ApiResponse<CampaignOverviewStatsDTO> getOverviewStats() {
+        return ApiResponse.ok(campaignLookupService.getOverviewStats());
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<List<String>> getCategories() {
+        return ApiResponse.ok(campaignLookupService.getCategories());
     }
 
     @GetMapping("/{campaignId}")
-    public ApiResponse<Campaign> getCampaignDetail(@PathVariable String campaignId) {
-        Campaign campaign = campaignDB.getCampaignById(campaignId)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy chiến dịch."));
-        return ApiResponse.ok(campaign);
+    public ApiResponse<CampaignDetailDTO> getCampaignDetail(@PathVariable String campaignId) {
+        return ApiResponse.ok(campaignLookupService.getCampaignDetail(campaignId));
     }
 }

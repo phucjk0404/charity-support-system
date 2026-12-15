@@ -30,9 +30,35 @@ public class CampaignDB extends DB {
 
     public List<Campaign> searchCampaigns(String keyword, String category, String status) {
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        String cat = (category == null || category.isBlank() || "ALL".equalsIgnoreCase(category)) ? null : category;
-        String st = (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status)) ? null : status;
+        String cat = (category == null || category.isBlank() || "ALL".equalsIgnoreCase(category.trim()))
+                ? null : category.trim();
+        String st = (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status.trim()))
+                ? null : status.trim().toUpperCase();
         return campaignRepository.searchCampaigns(kw, cat, st);
+    }
+
+    public List<String> getDistinctCategories() {
+        return campaignRepository.findDistinctCategories();
+    }
+
+    public boolean existsCampaignById(String campaignId) {
+        return campaignRepository.existsByCampaignId(campaignId);
+    }
+
+    public long countConfirmedDonations() {
+        Long count = entityManager.createQuery(
+                "SELECT COUNT(d) FROM Donation d WHERE d.confirmed = true",
+                Long.class
+        ).getSingleResult();
+        return count != null ? count : 0L;
+    }
+
+    public long countConfirmedDonationsByCampaign(String campaignId) {
+        Long count = entityManager.createQuery(
+                "SELECT COUNT(d) FROM Donation d WHERE d.campaignId = :campaignId AND d.confirmed = true",
+                Long.class
+        ).setParameter("campaignId", campaignId).getSingleResult();
+        return count != null ? count : 0L;
     }
 
     public Optional<Campaign> getCampaignById(String campaignId) {
