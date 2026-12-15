@@ -68,6 +68,10 @@ public class UserDB extends DB {
         return sessionRepository.findByJwtTokenAndActiveTrue(jwtToken);
     }
 
+    public Optional<SignInSession> getSessionById(String sessionId) {
+        return sessionRepository.findById(sessionId);
+    }
+
     @Transactional
     public Notification saveNotification(Notification notification) {
         return notificationRepository.save(notification);

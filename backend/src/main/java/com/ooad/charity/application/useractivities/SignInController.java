@@ -13,6 +13,8 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -99,8 +101,36 @@ public class SignInController {
                 "accountId", account.getAccountId(),
                 "username", account.getUsername(),
                 "fullName", account.getFullName(),
+                "email", account.getEmail(),
+                "phoneNumber", account.getPhoneNumber() != null ? account.getPhoneNumber() : "",
                 "role", account.getRole()
         ));
+    }
+
+    @PostMapping("/signout")
+    @PreAuthorize("isAuthenticated()")
+    @Transactional
+    public ApiResponse<Void> signOut(
+            Authentication auth,
+            @RequestHeader(value = "Authorization", required = false) String authHeader
+    ) {
+        String sessionId = auth != null && auth.getDetails() instanceof String s ? s : null;
+        if (sessionId != null && !sessionId.isBlank()) {
+            userDB.getSessionById(sessionId).ifPresent(session -> {
+                session.setActive(false);
+                userDB.saveSession(session);
+            });
+        } else if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7).trim();
+            userDB.findActiveSessionByToken(token).ifPresent(session -> {
+                session.setActive(false);
+                userDB.saveSession(session);
+            });
+        }
+        if (auth != null) {
+            auditLogger.log(auth.getName(), "SIGN_OUT", auth.getName(), "Session invalidated");
+        }
+        return ApiResponse.ok("Đã đăng xuất và hủy phiên làm việc.", null);
     }
 
     @Data

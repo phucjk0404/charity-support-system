@@ -1,22 +1,26 @@
 package com.ooad.charity.external.payment;
 
+import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.PaymentTransaction;
 import com.ooad.charity.external.interfaces.IPaymentSystem;
 import com.ooad.charity.persistence.CampaignDB;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 
 /**
  * «subsystem» PaymentSystem — Hiện thực IPaymentSystem (Architecture Handbook Mục 2.3.5).
+ * Tích hợp tạo payload VietQR và xác thực chữ ký HMAC-SHA256 cho Webhook phản hồi cổng thanh toán.
  */
 @Slf4j
 @Component
@@ -30,13 +34,34 @@ public class PaymentSystem implements IPaymentSystem {
 
     @Override
     public String sendPaymentRequest(String transactionId, BigDecimal amount) {
-        String sig = computeHmac(transactionId + "|" + amount);
+        String sig = computeHmac(buildCanonicalPayload(transactionId, amount));
         log.info("[PaymentSystem] Created payment/QR request txnId={}, amount={}", transactionId, amount);
         return "VIETQR|MBBANK|202688889999|" + amount + "|UNGHO " + transactionId + "|SIG=" + sig.substring(0, 12);
     }
 
+    /**
+     * Xác thực chữ ký HMAC-SHA256 từ cổng thanh toán (Bang_Chuan_Lop: PaymentTransaction.verifyCallbackSignature).
+     * So sánh hằng thời gian để chống timing attack.
+     */
+    public boolean verifyCallbackSignature(String transactionId, BigDecimal amount, String signature) {
+        if (transactionId == null || transactionId.isBlank() || amount == null || signature == null || signature.isBlank()) {
+            return false;
+        }
+        String expected = computeHmac(buildCanonicalPayload(transactionId, amount));
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                signature.trim().toLowerCase().getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
     @Override
     public PaymentTransaction handlePaymentCallback(String transactionId, BigDecimal amount, String status, String signature) {
+        if (!verifyCallbackSignature(transactionId, amount, signature)) {
+            log.warn("[PaymentSystem] Invalid HMAC-SHA256 callback signature for txnId={}", transactionId);
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Chữ ký HMAC-SHA256 phản hồi từ cổng thanh toán không hợp lệ.");
+        }
+
         PaymentTransaction tx = campaignDB.getPaymentTransaction(transactionId)
                 .orElseGet(() -> PaymentTransaction.builder()
                         .transactionId(transactionId)
@@ -46,7 +71,7 @@ public class PaymentSystem implements IPaymentSystem {
 
         tx.setAmount(amount);
         tx.setPaymentStatus(status);
-        tx.setSignature(signature != null ? signature : computeHmac(transactionId + "|" + amount));
+        tx.setSignature(signature.trim());
         tx.setUpdatedAt(LocalDateTime.now());
         return campaignDB.savePaymentTransaction(tx);
     }
@@ -64,7 +89,11 @@ public class PaymentSystem implements IPaymentSystem {
             mac.init(new SecretKeySpec(hmacSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
-            return "demo-signature";
+            throw new IllegalStateException("Không thể tính toán chữ ký HMAC-SHA256.", e);
         }
+    }
+
+    public String buildCanonicalPayload(String transactionId, BigDecimal amount) {
+        return transactionId + "|" + (amount != null ? amount.stripTrailingZeros().toPlainString() : "0");
     }
 }

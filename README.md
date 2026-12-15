@@ -124,6 +124,8 @@ Khi Backend khởi động lần đầu, `DataSeeder` tự động băm mật kh
 charity-support-system/
 ├── docker-compose.yml                    # MySQL 8 + Mailpit + Adminer
 ├── docs/DESIGN_SYSTEM.md                 # Quy chuẩn màu, font, component dùng chung
+├── docs/TEAM_ARCHITECTURE_PLAN.md        # Kế hoạch kiến trúc & phân công 5 mảng
+├── docs/IMPLEMENTATION_CHECKLIST_20UC.md # Checklist chi tiết chuẩn OOAD cho từng UC còn lại
 ├── .editorconfig & .gitattributes        # Chuẩn UTF-8 & xuống dòng LF (tránh conflict Windows/macOS)
 │
 ├── backend/src/main/
@@ -181,15 +183,15 @@ charity-support-system/
 
 ## 5. Phân chia 5 mảng việc độc lập cho 5 thành viên
 
-Mỗi thành viên chọn **1 mảng**, tạo đúng **1 nhánh Git riêng** từ `main`, và hoàn thiện cả **Backend (nghiệp vụ chi tiết + unit/integration test)** lẫn **Frontend (tạo `api/<module>.api.ts` nối API thật vào các Form của mảng mình)**.
+Mỗi thành viên chọn **1 mảng**, tạo đúng **1 nhánh Git riêng** từ `main`, và hoàn thiện cả **Backend (nghiệp vụ chi tiết + unit/integration test)** lẫn **Frontend (tạo `api/<module>.api.ts` nối API thật vào các Form của mảng mình)**. Xem chi tiết quy tắc nghiệp vụ, ràng buộc dữ liệu và tiêu chí nghiệm thu từng UC tại **[docs/IMPLEMENTATION_CHECKLIST_20UC.md](docs/IMPLEMENTATION_CHECKLIST_20UC.md)**.
 
-| Mảng | Tên nhánh Git | Use Cases | Backend phụ trách (`backend/...`) | Frontend phụ trách (`frontend/src/...`) | Việc cần hoàn thiện thêm |
+| Mảng | Tên nhánh Git | Use Cases | Backend phụ trách (`backend/...`) | Frontend phụ trách (`frontend/src/...`) | Tiến độ & Việc cần hoàn thiện |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Mảng 1: Xác thực & Bảo mật** | `feat/auth` | **2.1, 2.2, 2.3** | `application/useractivities/{SignUpController, SignInController}`<br>`security/{AuthSecurityService, SecurityFilter}` | `api/auth.api.ts`<br>`features/auth/*` *(3 Forms)* | Bổ sung API Quên mật khẩu (UC 2.3 gửi OTP qua `NotificationSystem`), kiểm tra session hết hạn sau 30p không hoạt động, nối 3 form Auth với API thật. |
-| **Mảng 2: Chiến dịch & Quản trị User** | `feat/campaign` | **2.4, 2.13, 2.16** | `application/useractivities/CampaignLookupController`<br>`application/adminactivities/{UserManagementController, CampaignController}` | `api/campaign.api.ts`, `api/admin-users.api.ts`<br>`features/campaigns/*`, `features/admin/{User*, Campaign*}` *(7 Forms)* | Bổ sung tìm kiếm/lọc user theo role & status, kiểm tra ràng buộc ngày bắt đầu/kết thúc & hạn mức chiến dịch, nối 7 form với API thật. |
-| **Mảng 3: Quyên góp & Thanh toán QR** | `feat/donation` | **2.5, 2.6, 2.18** | `application/donoractivities/DonationController`<br>`external/payment/PaymentSystem` | `api/donation.api.ts`<br>`features/donor/*` *(4 Forms + QR)* | Bổ sung xác thực chữ ký HMAC-SHA256 trên Webhook, tác vụ `RetryJob` cho giao dịch `PENDING_RETRY`, API xem chi tiết chứng từ (`DonationDetailForm`), test khóa lạc quan `@Version` khi quyên góp đồng thời. |
-| **Mảng 4: Tình nguyện viên & Thông báo** | `feat/volunteer-noti` | **2.7, 2.8, 2.9, 2.15, 2.19** | `application/volunteeractivities/VolunteerController`<br>`application/adminactivities/NotifyReviewResultController`<br>`external/notification/*` | `api/volunteer.api.ts`, `api/notification.api.ts`<br>`features/volunteer/*`, `features/admin/VolunteerReviewForm` *(4 Forms)* | Trả kèm tên chiến dịch & thông tin TNV (DTO), kiểm tra gửi email thực tế qua **Mailpit** (`:8025`), thêm API đánh dấu hoàn thành tham gia (UC 2.9), nối 4 form với API thật. |
-| **Mảng 5: Người thụ hưởng & Báo cáo tài chính** | `feat/support-finance` | **2.10, 2.11, 2.12, 2.14, 2.17, 2.20** | `application/beneficiaryactivities/*`<br>`application/adminactivities/ReviewSupportController`<br>`application/accountantactivities/*`<br>`utilities/ReportExportService` | `api/support.api.ts`, `api/finance.api.ts`<br>`features/beneficiary/*`, `features/admin/SupportReviewForm`, `features/accountant/*` *(5 Forms)* | Lọc tổng hợp thu–chi chính xác theo `fromDate`/`toDate`, lưu liên kết bảng `financial_report_donation` & `financial_report_expense`, nối 5 form và nút tải CSV từ Backend thật. |
+| **Mảng 1: Xác thực & Bảo mật** | `feat/auth` | **2.1, 2.2, 2.3** | `application/useractivities/{SignUpController, SignInController}`<br>`security/{AuthSecurityService, SecurityFilter}` | `api/auth.api.ts`<br>`features/auth/*` *(3 Forms)* | **Đã có sẵn trên `main`**: `SecurityFilter` timeout 30p, `POST /api/auth/signout`, `SignInForm` nối JWT thật.<br>**Cần làm**: API Quên mật khẩu (UC 2.3 gửi OTP qua `NotificationSystem`), nối `SignUpForm` & `ForgotPasswordForm` với API thật + integration test. |
+| **Mảng 2: Chiến dịch & Quản trị User** | `feat/campaign` | **2.4, 2.13, 2.16** | `application/useractivities/CampaignLookupController`<br>`application/adminactivities/{UserManagementController, CampaignController}` | `api/campaign.api.ts`, `api/admin.api.ts`<br>`features/campaigns/*`, `features/admin/{User*, Campaign*}` *(7 Forms)* | **UC 2.4 & 2.16 đã xong trên nhánh `feat/campaign`**.<br>**Cần làm (UC 2.13)**: Tìm kiếm/lọc user theo `keyword`/`role`/`status`, kiểm tra trùng email + `@Version`, khóa/mở khóa có lý do, nối `UserManagementForm` & `UserEditForm` vào `api/admin.api.ts` + test. |
+| **Mảng 3: Quyên góp & Thanh toán QR** | `feat/donation` | **2.5, 2.6, 2.18** | `application/donoractivities/DonationController`<br>`external/payment/PaymentSystem` | `api/donation.api.ts`<br>`features/donor/*` *(4 Forms + QR)* | **Đã có sẵn trên `main`**: `PaymentSystem.verifyCallbackSignature` (HMAC-SHA256) & `RetryJob` cho `PENDING_RETRY`.<br>**Cần làm**: API `GET /api/donations/{id}` (UC 2.6), danh sách CD mở quyên góp, nối 4 form Donor vào `api/donation.api.ts`, test khóa lạc quan `@Version` & idempotency. |
+| **Mảng 4: Tình nguyện viên & Thông báo** | `feat/volunteer-noti` | **2.7, 2.8, 2.9, 2.15, 2.19** | `application/volunteeractivities/VolunteerController`<br>`application/adminactivities/NotifyReviewResultController`<br>`external/notification/*` | `api/volunteer.api.ts`<br>`features/volunteer/*`, `features/admin/VolunteerReviewForm` *(4 Forms)* | **Đã hoàn thiện & merge vào `main`** (đủ 5 UC, DTO chi tiết, SMTP/Mailpit, `RetryJob` & 5/5 integration tests). |
+| **Mảng 5: Người thụ hưởng & Báo cáo tài chính** | `feat/support-finance` *(hoặc `feat/finance`)* | **2.10, 2.11, 2.12, 2.14, 2.17, 2.20** | `application/beneficiaryactivities/*`<br>`application/adminactivities/ReviewSupportController`<br>`application/accountantactivities/*`<br>`utilities/ReportExportService` | `api/support.api.ts`, `api/finance.api.ts`<br>`features/beneficiary/*`, `features/admin/SupportReviewForm`, `features/accountant/*` *(5 Forms)* | **UC 2.17 & 2.20 đã xong trên nhánh `feat/finance`**.<br>**Cần làm (UC 2.10–2.12, 2.14)**: Danh sách CD mở hỗ trợ, chặn nộp trùng, API chi tiết hồ sơ/chứng từ, duyệt có `@Version` + từ chối bắt buộc có lý do + gọi UC 2.19, nối 4 form Hỗ trợ vào `api/support.api.ts` + test. |
 
 > **Lưu ý điểm chạm duy nhất giữa Mảng 4 & Mảng 5**: `ReviewSupportController` (Mảng 5) chỉ gọi `notificationQueue.enqueueReviewResult(...)` đã có sẵn từ Phase 0 — không cần đợi Mảng 4 sửa xong `NotificationWorker`.
 
@@ -239,7 +241,7 @@ Tất cả endpoint đều trả về cấu trúc thống nhất `ApiResponse<T>
 
 | Nhóm | Method & Endpoint | Quyền (`@PreAuthorize`) | Use Case |
 | :--- | :--- | :--- | :--- |
-| **Auth** | `POST /api/auth/signin` | Public | UC 2.1 Đăng nhập (trả JWT + yêu cầu OTP nếu Admin/Kế toán) |
+| **Auth** | `POST /api/auth/signin` • `POST /api/auth/signout` | Public / Authenticated | UC 2.1 Đăng nhập (JWT + OTP nếu Admin/Kế toán) & Đăng xuất hủy `SignInSession` |
 | **Auth** | `POST /api/auth/signup` | Public | UC 2.2 Đăng ký tài khoản |
 | **Auth** | *(Mảng 1 bổ sung)* `POST /api/auth/forgot-password` • `POST /api/auth/reset-password` | Public | UC 2.3 Quên mật khẩu (gửi mã khôi phục qua `NotificationSystem`) |
 | **Campaign** | `GET /api/campaigns?keyword=&category=&status=` • `GET /api/campaigns/{campaignId}` | Public | UC 2.4 Tra cứu, tìm kiếm & xem chi tiết chiến dịch |
@@ -286,7 +288,7 @@ export const campaignApi = {
 };
 ```
 
-> Lưu ý: Khi đăng nhập bằng `POST /api/auth/signin`, lưu `res.data.accessToken` vào `localStorage.setItem('charity_jwt_token', token)` để mọi request tiếp theo tự động đính kèm JWT.
+> Lưu ý: Màn hình `SignInForm` (`/auth/signin`) trên `main` đã nối sẵn `POST /api/auth/signin` (tự động lưu JWT thật vào `localStorage.charity_jwt_token` và gọi `POST /api/auth/signout` khi đăng xuất; nếu Backend chưa chạy thì tự fallback sang chế độ Demo offline). Do đó các thành viên chỉ cần đăng nhập bằng tài khoản mẫu ở Mục 3 để kiểm thử API thật ngay trên trình duyệt.
 
 ---
 

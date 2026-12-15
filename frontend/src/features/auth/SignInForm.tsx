@@ -1,33 +1,92 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Lock, User, KeyRound, ShieldAlert, ArrowRight, HeartHandshake } from 'lucide-react';
+import { Lock, User, KeyRound, ShieldAlert, ArrowRight, HeartHandshake, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
+import { authApi, extractAuthApiError, isAuthBackendUnreachable } from '../../api/auth.api';
+import { Account, Role } from '../../types/domain';
+
+function getDefaultRouteForRole(role?: Role): string {
+  switch (role) {
+    case 'ADMIN':
+      return '/admin/campaigns';
+    case 'ACCOUNTANT':
+      return '/accountant/reports';
+    case 'VOLUNTEER':
+      return '/volunteer/registered';
+    case 'BENEFICIARY':
+      return '/beneficiary/requests';
+    default:
+      return '/campaigns';
+  }
+}
 
 /** SignInForm — Presentation Form (UC 2.1: Đăng nhập + OTP cho Admin/Kế toán) */
 export const SignInForm: React.FC = () => {
-  const { signIn } = useAppStore();
+  const { signIn, applyAuthenticatedSession } = useAppStore();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('nhahaotam');
   const [password, setPassword] = useState('MatKhau123');
   const [otp, setOtp] = useState('');
   const [requireOtp, setRequireOtp] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = signIn(username, password, requireOtp ? otp : undefined);
-    if (res.needOtp) {
-      setRequireOtp(true);
-      if (res.error) setError(res.error);
-      return;
+    setSubmitting(true);
+
+    try {
+      const res = await authApi.signIn({
+        username: username.trim(),
+        password,
+        otp: requireOtp ? otp.trim() : undefined,
+      });
+
+      const data = res.data;
+      if (data?.requireOtp) {
+        setRequireOtp(true);
+        return;
+      }
+
+      if (data?.accessToken && data.accountId && data.username && data.role) {
+        const account: Account = {
+          accountId: data.accountId,
+          username: data.username,
+          role: data.role,
+          status: 'ACTIVE',
+          fullName: data.fullName || data.username,
+          email: data.email || '',
+          phoneNumber: data.phoneNumber || '',
+          failedLoginAttempts: 0,
+          version: 1,
+        };
+        applyAuthenticatedSession(account, data.accessToken);
+        navigate(getDefaultRouteForRole(data.role));
+        return;
+      }
+
+      setError(res.message || 'Đăng nhập thất bại.');
+    } catch (err) {
+      if (isAuthBackendUnreachable(err)) {
+        const res = signIn(username, password, requireOtp ? otp : undefined);
+        if (res.needOtp) {
+          setRequireOtp(true);
+          if (res.error) setError(res.error);
+          return;
+        }
+        if (!res.ok) {
+          setError(res.error || 'Đăng nhập thất bại.');
+          return;
+        }
+        navigate('/campaigns');
+        return;
+      }
+      setError(extractAuthApiError(err, 'Sai tên đăng nhập, mật khẩu hoặc mã OTP.'));
+    } finally {
+      setSubmitting(false);
     }
-    if (!res.ok) {
-      setError(res.error || 'Đăng nhập thất bại.');
-      return;
-    }
-    navigate('/campaigns');
   };
 
   return (
@@ -121,10 +180,20 @@ export const SignInForm: React.FC = () => {
 
           <button
             type="submit"
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm transition-colors cursor-pointer"
+            disabled={submitting}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
           >
-            <span>{requireOtp ? 'Xác nhận OTP & Đăng nhập' : 'Đăng nhập'}</span>
-            <ArrowRight className="w-4 h-4" />
+            {submitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Đang xác thực...</span>
+              </>
+            ) : (
+              <>
+                <span>{requireOtp ? 'Xác nhận OTP & Đăng nhập' : 'Đăng nhập'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
           </button>
         </form>
 

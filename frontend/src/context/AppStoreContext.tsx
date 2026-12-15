@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
+import { authApi } from '../api/auth.api';
 import {
   Account,
   Campaign,
@@ -428,6 +429,7 @@ interface AppStoreContextValue {
 
   // Auth actions (UC 2.1, 2.2, 2.3)
   switchRoleDemo: (role: Role) => void;
+  applyAuthenticatedSession: (user: Account, accessToken: string) => void;
   signIn: (username: string, password: string, otp?: string) => { ok: boolean; needOtp?: boolean; error?: string };
   signUp: (payload: {
     username: string;
@@ -540,6 +542,35 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [accounts, pushToast]
   );
 
+  const applyAuthenticatedSession = useCallback(
+    (user: Account, accessToken: string) => {
+      localStorage.setItem('charity_jwt_token', accessToken);
+      const existing = accounts.find(
+        (a) => a.accountId === user.accountId || a.username.toLowerCase() === user.username.toLowerCase()
+      );
+      const merged: Account = existing
+        ? {
+            ...existing,
+            ...user,
+            email: user.email || existing.email,
+            phoneNumber: user.phoneNumber || existing.phoneNumber,
+          }
+        : user;
+      setAccounts((prev) =>
+        prev.some((a) => a.accountId === merged.accountId)
+          ? prev.map((a) => (a.accountId === merged.accountId ? merged : a))
+          : [merged, ...prev]
+      );
+      setCurrentUser(merged);
+      pushToast({
+        type: 'success',
+        title: 'Đăng nhập thành công',
+        description: `Chào mừng ${merged.fullName}! (Phiên JWT thực tế đã được kích hoạt)`,
+      });
+    },
+    [accounts, pushToast]
+  );
+
   const signIn = useCallback(
     (username: string, password: string, otp?: string) => {
       const acc = accounts.find(
@@ -609,6 +640,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const signOut = useCallback(() => {
+    const token = localStorage.getItem('charity_jwt_token');
+    if (token && !token.startsWith('demo-jwt-')) {
+      authApi.signOut(token).catch(() => undefined);
+    }
     setCurrentUser(null);
     localStorage.removeItem('charity_jwt_token');
     pushToast({ type: 'info', title: 'Đã đăng xuất khỏi phiên làm việc' });
@@ -1043,6 +1078,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         toasts,
         pendingPaymentDonation,
         switchRoleDemo,
+        applyAuthenticatedSession,
         signIn,
         signUp,
         signOut,
