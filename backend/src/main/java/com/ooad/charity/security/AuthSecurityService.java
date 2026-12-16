@@ -76,12 +76,63 @@ public class AuthSecurityService {
         return hasLetter && hasDigit;
     }
 
+    /** Alias chuẩn VOPC UC 2.3 (AuthSecurityService.validatePasswordPolicy). */
+    public boolean validatePasswordPolicy(String rawPassword) {
+        return isStrongPassword(rawPassword);
+    }
+
     public boolean verifyOtp(Account account, String otpCode) {
         if (otpCode == null || otpCode.isBlank()) {
             return false;
         }
         // Phase 0: hỗ trợ mã OTP demo cố định; có thể nâng cấp sang TOTP RFC 6238 theo account.getTotpSecret()
         return demoTotpCode.equals(otpCode.trim());
+    }
+
+    /** Cấp token thách thức OTP ngắn hạn (5 phút) cho bước POST /api/auth/verify-otp (UC 2.1). */
+    public String issueOtpChallengeToken(Account account) {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .subject(account.getAccountId())
+                .claim("purpose", "OTP_CHALLENGE")
+                .claim("role", account.getRole())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(5, ChronoUnit.MINUTES)))
+                .signWith(signingKey)
+                .compact();
+    }
+
+    public boolean verifyOtpChallengeToken(String token, String expectedAccountId) {
+        return verifyScopedToken(token, expectedAccountId, "OTP_CHALLENGE");
+    }
+
+    /** Cấp token khôi phục mật khẩu ngắn hạn (10 phút) sau bước /forgot-password/verify (UC 2.3). */
+    public String issueRecoveryToken(Account account) {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .subject(account.getAccountId())
+                .claim("purpose", "PASSWORD_RESET")
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(10, ChronoUnit.MINUTES)))
+                .signWith(signingKey)
+                .compact();
+    }
+
+    public boolean verifyRecoveryToken(String token, String expectedAccountId) {
+        return verifyScopedToken(token, expectedAccountId, "PASSWORD_RESET");
+    }
+
+    private boolean verifyScopedToken(String token, String expectedAccountId, String expectedPurpose) {
+        if (token == null || token.isBlank() || expectedAccountId == null || expectedAccountId.isBlank()) {
+            return false;
+        }
+        try {
+            Claims claims = verifyAccessToken(token.trim());
+            return expectedAccountId.equals(claims.getSubject())
+                    && expectedPurpose.equals(claims.get("purpose", String.class));
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     public String issueAccessToken(Account account, String sessionId) {

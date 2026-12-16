@@ -31,8 +31,31 @@ public class UserDB extends DB {
     }
 
     public Optional<Account> findByUsernameOrEmail(String identifier) {
-        return accountRepository.findByUsernameIgnoreCase(identifier)
-                .or(() -> accountRepository.findByEmailIgnoreCase(identifier));
+        if (identifier == null || identifier.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = identifier.trim();
+        return accountRepository.findByUsernameIgnoreCase(trimmed)
+                .or(() -> accountRepository.findByEmailIgnoreCase(trimmed));
+    }
+
+    /**
+     * Xác minh thông tin khôi phục mật khẩu theo AS03 UC 2.3 (UserDB.verifyRecoveryInfo):
+     * khớp username/email với email hoặc số điện thoại đã đăng ký của tài khoản.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Account> verifyRecoveryInfo(String accountIdentifier, String recoveryContact) {
+        if (accountIdentifier == null || accountIdentifier.isBlank()
+                || recoveryContact == null || recoveryContact.isBlank()) {
+            return Optional.empty();
+        }
+        String contact = recoveryContact.trim();
+        return findByUsernameOrEmail(accountIdentifier).filter(acc -> {
+            boolean emailMatch = acc.getEmail() != null && acc.getEmail().trim().equalsIgnoreCase(contact);
+            boolean phoneMatch = acc.getPhoneNumber() != null
+                    && acc.getPhoneNumber().replaceAll("\\s+", "").equals(contact.replaceAll("\\s+", ""));
+            return emailMatch || phoneMatch;
+        });
     }
 
     public Optional<Account> getAccountById(String accountId) {
@@ -82,6 +105,14 @@ public class UserDB extends DB {
     @Transactional
     public Beneficiary saveBeneficiary(Beneficiary beneficiary) {
         return update(beneficiary);
+    }
+
+    public Optional<Volunteer> getVolunteerById(String volunteerId) {
+        return retrieve(Volunteer.class, volunteerId);
+    }
+
+    public Optional<Beneficiary> getBeneficiaryById(String beneficiaryId) {
+        return retrieve(Beneficiary.class, beneficiaryId);
     }
 
     /** Bảo đảm bản ghi mở rộng Volunteer tồn tại trước khi tham chiếu khóa ngoại (fk_vreg_volunteer). */

@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Lock, User, KeyRound, ShieldAlert, ArrowRight, HeartHandshake, Loader2 } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Lock, User, KeyRound, ShieldAlert, ArrowRight, HeartHandshake, Loader2, CheckCircle2 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { authApi, extractAuthApiError, isAuthBackendUnreachable } from '../../api/auth.api';
 import { Account, Role } from '../../types/domain';
+
+interface SignInLocationState {
+  registeredUsername?: string;
+  notice?: string;
+}
 
 function getDefaultRouteForRole(role?: Role): string {
   switch (role) {
@@ -24,29 +29,53 @@ function getDefaultRouteForRole(role?: Role): string {
 export const SignInForm: React.FC = () => {
   const { signIn, applyAuthenticatedSession } = useAppStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const locState = (location.state as SignInLocationState | null) || null;
 
-  const [username, setUsername] = useState('nhahaotam');
-  const [password, setPassword] = useState('MatKhau123');
+  const [username, setUsername] = useState(locState?.registeredUsername || 'nhahaotam');
+  const [password, setPassword] = useState(locState?.registeredUsername ? '' : 'MatKhau123');
   const [otp, setOtp] = useState('');
   const [requireOtp, setRequireOtp] = useState(false);
+  const [otpAccountId, setOtpAccountId] = useState('');
+  const [otpChallengeToken, setOtpChallengeToken] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [notice] = useState(locState?.notice || '');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!username.trim() || !password) {
+      setError('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.');
+      return;
+    }
+    if (requireOtp && !otp.trim()) {
+      setError('Vui lòng nhập mã OTP 6 chữ số.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const res = await authApi.signIn({
-        username: username.trim(),
-        password,
-        otp: requireOtp ? otp.trim() : undefined,
-      });
+      const res =
+        requireOtp && otpAccountId && otpChallengeToken
+          ? await authApi.verifyOtp({
+              accountId: otpAccountId,
+              otpChallengeToken,
+              otp: otp.trim(),
+            })
+          : await authApi.signIn({
+              username: username.trim(),
+              password,
+              otp: requireOtp ? otp.trim() : undefined,
+            });
 
       const data = res.data;
       if (data?.requireOtp) {
         setRequireOtp(true);
+        setOtpAccountId(data.accountId || '');
+        setOtpChallengeToken(data.otpChallengeToken || '');
         return;
       }
 
@@ -102,6 +131,16 @@ export const SignInForm: React.FC = () => {
           </p>
         </div>
 
+        {notice && !error && (
+          <div
+            role="status"
+            className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{notice}</span>
+          </div>
+        )}
+
         {error && (
           <div
             role="alert"
@@ -127,6 +166,9 @@ export const SignInForm: React.FC = () => {
                 onChange={(e) => {
                   setUsername(e.target.value);
                   setRequireOtp(false);
+                  setOtp('');
+                  setOtpAccountId('');
+                  setOtpChallengeToken('');
                 }}
                 placeholder="VD: nhahaotam, admin, ketoan"
                 className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"

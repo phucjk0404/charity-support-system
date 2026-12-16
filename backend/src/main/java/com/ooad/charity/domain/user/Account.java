@@ -57,4 +57,35 @@ public class Account {
     @Version
     @Column(name = "version", nullable = false)
     private Integer version;
+
+    /** Kiểm tra tài khoản đang bị khóa vĩnh viễn hoặc đang trong thời gian tạm khóa (UC 2.1). */
+    public boolean isLockedOrInactive(LocalDateTime now) {
+        return "LOCKED".equalsIgnoreCase(this.status)
+                || (this.lockedUntil != null && this.lockedUntil.isAfter(now));
+    }
+
+    /** Tăng bộ đếm đăng nhập sai liên tiếp (UC 2.1). */
+    public int incrementFailedLogin() {
+        this.failedLoginAttempts = this.failedLoginAttempts + 1;
+        return this.failedLoginAttempts;
+    }
+
+    /** Tạm khóa tài khoản trong số phút cấu hình sau khi vượt ngưỡng sai mật khẩu (UC 2.1). */
+    public void lockAccount(LocalDateTime now, int lockDurationMinutes) {
+        this.lockedUntil = now.plusMinutes(lockDurationMinutes);
+    }
+
+    /** Đặt lại bộ đếm đăng nhập sai và xóa mốc tạm khóa (UC 2.1). */
+    public void resetFailedLogin() {
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
+    }
+
+    /** Cập nhật mật khẩu đã băm BCrypt và xóa trạng thái tạm khóa (UC 2.3). */
+    public boolean updatePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
+        return true;
+    }
 }
