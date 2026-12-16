@@ -5,10 +5,16 @@ import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.Campaign;
 import com.ooad.charity.domain.support.SupportReceipt;
 import com.ooad.charity.domain.support.SupportRequest;
+import com.ooad.charity.domain.user.Account;
+import com.ooad.charity.domain.user.Beneficiary;
 import com.ooad.charity.persistence.CampaignDB;
 import com.ooad.charity.persistence.SupportDB;
+import com.ooad.charity.persistence.UserDB;
 import com.ooad.charity.security.AuditLogger;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,8 +22,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -32,23 +40,51 @@ public class ReviewSupportController {
 
     private final SupportDB supportDB;
     private final CampaignDB campaignDB;
+    private final UserDB userDB;
     private final NotifyReviewResultController notifyReviewResultController;
     private final AuditLogger auditLogger;
 
+    @GetMapping
+    @Transactional(readOnly = true)
+    public ApiResponse<List<AdminSupportRequestDTO>> listByStatus(
+            @RequestParam(required = false, defaultValue = "ALL") String status
+    ) {
+        List<AdminSupportRequestDTO> result = supportDB.getRequestsByStatus(status).stream()
+                .map(this::toAdminDTO)
+                .toList();
+        return ApiResponse.ok(result);
+    }
+
     @GetMapping("/pending")
-    public ApiResponse<List<SupportRequest>> listPending() {
-        return ApiResponse.ok(supportDB.getPendingRequests());
+    @Transactional(readOnly = true)
+    public ApiResponse<List<AdminSupportRequestDTO>> listPending() {
+        List<AdminSupportRequestDTO> result = supportDB.getPendingRequests().stream()
+                .map(this::toAdminDTO)
+                .toList();
+        return ApiResponse.ok(result);
+    }
+
+    @GetMapping("/{requestId}")
+    @Transactional(readOnly = true)
+    public ApiResponse<AdminSupportRequestDTO> getRequestDetail(@PathVariable String requestId) {
+        SupportRequest entity = supportDB.getRequestById(requestId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ hỗ trợ."));
+        return ApiResponse.ok(toAdminDTO(entity));
     }
 
     @PostMapping("/{requestId}/review")
     @Transactional
-    public ApiResponse<SupportRequest> reviewSupportRequest(
+    public ApiResponse<AdminSupportRequestDTO> reviewSupportRequest(
             Authentication auth,
             @PathVariable String requestId,
             @RequestBody ReviewSupportDecision req
     ) {
         SupportRequest entity = supportDB.getRequestById(requestId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ hỗ trợ."));
+        if (req.getVersion() != null && !req.getVersion().equals(entity.getVersion())) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Hồ sơ hỗ trợ vừa được thẩm định bởi phiên khác. Vui lòng tải lại danh sách.");
+        }
         if (!"PENDING".equalsIgnoreCase(entity.getReviewStatus())) {
             throw new BusinessException(HttpStatus.CONFLICT, "Hồ sơ hỗ trợ đã được xét duyệt trước đó.");
         }
@@ -62,6 +98,11 @@ public class ReviewSupportController {
         if (req.isApprove() && !"OPEN".equalsIgnoreCase(campaign.getStatus())) {
             throw new BusinessException(HttpStatus.BAD_REQUEST,
                     "Không thể phê duyệt hồ sơ hỗ trợ cho chiến dịch đã đóng hoặc hoàn thành.");
+        }
+        if (req.isApprove() && campaign.getCollectedAmount() != null
+                && entity.getRequestedAmount().compareTo(campaign.getCollectedAmount()) > 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Mức hỗ trợ đề nghị vượt quá ngân sách hiện có của chiến dịch.");
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -77,7 +118,9 @@ public class ReviewSupportController {
                     .campaignId(entity.getCampaignId())
                     .supportAmount(entity.getRequestedAmount())
                     .receivedAt(now)
-                    .supportNote("Đã phê duyệt giải ngân từ quỹ chiến dịch.")
+                    .supportNote(req.getSupportNote() != null && !req.getSupportNote().isBlank()
+                            ? req.getSupportNote().trim()
+                            : "Đã phê duyệt giải ngân từ quỹ chiến dịch.")
                     .build());
         } else {
             entity.setReviewStatus("REJECTED");
@@ -100,12 +143,70 @@ public class ReviewSupportController {
                 saved.getRejectionReason()
         );
 
-        return ApiResponse.ok("Đã lưu kết quả thẩm định hồ sơ.", saved);
+        return ApiResponse.ok("Đã lưu kết quả thẩm định hồ sơ.", toAdminDTO(saved));
+    }
+
+    private AdminSupportRequestDTO toAdminDTO(SupportRequest req) {
+        Optional<Campaign> campaign = campaignDB.getCampaignById(req.getCampaignId());
+        Optional<Account> account = userDB.getAccountById(req.getBeneficiaryId());
+        Optional<Beneficiary> beneficiary = userDB.getBeneficiaryById(req.getBeneficiaryId());
+
+        return AdminSupportRequestDTO.builder()
+                .requestId(req.getRequestId())
+                .campaignId(req.getCampaignId())
+                .campaignName(campaign.map(Campaign::getCampaignName).orElse(req.getCampaignId()))
+                .campaignStatus(campaign.map(Campaign::getStatus).orElse(null))
+                .campaignCollectedAmount(campaign.map(Campaign::getCollectedAmount).orElse(null))
+                .beneficiaryId(req.getBeneficiaryId())
+                .beneficiaryName(account.map(Account::getFullName).orElse(req.getBeneficiaryId()))
+                .beneficiaryEmail(account.map(Account::getEmail).orElse(null))
+                .beneficiaryPhone(account.map(Account::getPhoneNumber).orElse(null))
+                .beneficiaryAddress(beneficiary.map(Beneficiary::getAddress).orElse(""))
+                .circumstanceSummary(beneficiary.map(Beneficiary::getCircumstanceSummary).orElse(null))
+                .circumstanceDetail(req.getCircumstanceDetail())
+                .evidenceDocumentUrl(req.getEvidenceDocumentUrl())
+                .requestedAmount(req.getRequestedAmount())
+                .submittedAt(req.getSubmittedAt())
+                .reviewStatus(req.getReviewStatus())
+                .reviewedAt(req.getReviewedAt())
+                .reviewedBy(req.getReviewedBy())
+                .rejectionReason(req.getRejectionReason())
+                .version(req.getVersion())
+                .build();
     }
 
     @Data
     public static class ReviewSupportDecision {
         private boolean approve;
         private String rejectionReason;
+        private String supportNote;
+        private Integer version;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AdminSupportRequestDTO {
+        private String requestId;
+        private String campaignId;
+        private String campaignName;
+        private String campaignStatus;
+        private BigDecimal campaignCollectedAmount;
+        private String beneficiaryId;
+        private String beneficiaryName;
+        private String beneficiaryEmail;
+        private String beneficiaryPhone;
+        private String beneficiaryAddress;
+        private String circumstanceSummary;
+        private String circumstanceDetail;
+        private String evidenceDocumentUrl;
+        private BigDecimal requestedAmount;
+        private LocalDateTime submittedAt;
+        private String reviewStatus;
+        private LocalDateTime reviewedAt;
+        private String reviewedBy;
+        private String rejectionReason;
+        private Integer version;
     }
 }

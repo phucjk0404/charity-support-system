@@ -23,7 +23,7 @@ public class SupportDB extends DB {
 
     @Transactional
     public SupportRequest saveRequest(SupportRequest request) {
-        return requestRepository.save(request);
+        return requestRepository.saveAndFlush(request);
     }
 
     public Optional<SupportRequest> getRequestById(String requestId) {
@@ -38,13 +38,31 @@ public class SupportDB extends DB {
         return requestRepository.findByReviewStatusOrderBySubmittedAtAsc("PENDING");
     }
 
+    public List<SupportRequest> getRequestsByStatus(String status) {
+        if (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status)) {
+            return requestRepository.findAllByOrderBySubmittedAtDesc();
+        }
+        return requestRepository.findByReviewStatusOrderBySubmittedAtAsc(status.trim().toUpperCase());
+    }
+
+    /** Chặn nộp trùng hồ sơ đang chờ duyệt (PENDING) hoặc đã được duyệt (APPROVED) trong cùng chiến dịch. */
     public boolean hasExistingRequest(String beneficiaryId, String campaignId) {
-        return requestRepository.existsByBeneficiaryIdAndCampaignId(beneficiaryId, campaignId);
+        return requestRepository.existsByBeneficiaryIdAndCampaignIdAndReviewStatusIn(
+                beneficiaryId, campaignId, List.of("PENDING", "APPROVED")
+        );
     }
 
     @Transactional
     public SupportReceipt saveReceipt(SupportReceipt receipt) {
-        return receiptRepository.save(receipt);
+        return receiptRepository.saveAndFlush(receipt);
+    }
+
+    public Optional<SupportReceipt> getReceiptById(String receiptId) {
+        return receiptRepository.findById(receiptId);
+    }
+
+    public List<SupportReceipt> getReceiptsByBeneficiary(String beneficiaryId) {
+        return receiptRepository.findByBeneficiaryIdOrderByReceivedAtDesc(beneficiaryId);
     }
 
     public List<SupportReceipt> getAllReceipts() {

@@ -1,8 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LifeBuoy, Paperclip, AlertCircle } from 'lucide-react';
+import { LifeBuoy, Paperclip, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
+import { Campaign } from '../../types/domain';
 import { formatVND } from '../../utils/format';
+import {
+  extractSupportApiError,
+  hasRealSupportJwt,
+  isSupportBackendUnreachable,
+  supportApi,
+} from '../../api/support.api';
 
 const ALLOWED_EVIDENCE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']);
 
@@ -26,24 +33,64 @@ function validateEvidenceClient(urlOrName: string): string | null {
 
 /** SupportRequestForm — Presentation Form (UC 2.10: Đăng ký nhận hỗ trợ) */
 export const SupportRequestForm: React.FC = () => {
-  const { campaigns, submitSupportRequest } = useAppStore();
+  const { campaigns: demoCampaigns, submitSupportRequest, pushToast } = useAppStore();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const openCampaigns = campaigns.filter((c) => c.status === 'OPEN' && c.acceptingSupportRequests);
+  const [apiCampaigns, setApiCampaigns] = useState<Campaign[] | null>(null);
+  const [usingRealApi, setUsingRealApi] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const demoOpenCampaigns = demoCampaigns.filter((c) => c.status === 'OPEN' && c.acceptingSupportRequests);
+  const openCampaigns = usingRealApi && apiCampaigns ? apiCampaigns : demoOpenCampaigns;
+
   const [campaignId, setCampaignId] = useState(
-    searchParams.get('campaignId') || openCampaigns[0]?.campaignId || ''
+    searchParams.get('campaignId') || demoOpenCampaigns[0]?.campaignId || ''
   );
   const [requestedAmount, setRequestedAmount] = useState<number>(5000000);
   const [circumstanceDetail, setCircumstanceDetail] = useState('');
   const [evidenceDocumentUrl, setEvidenceDocumentUrl] = useState('giay-xac-nhan-ho-ngheo-2026.pdf');
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    if (!hasRealSupportJwt()) return;
+    void (async () => {
+      try {
+        const res = await supportApi.listOpenCampaigns();
+        if (!active || !res.success || !Array.isArray(res.data)) return;
+        setApiCampaigns(res.data);
+        setUsingRealApi(true);
+        const paramId = searchParams.get('campaignId');
+        if (paramId && res.data.some((c) => c.campaignId === paramId)) {
+          setCampaignId(paramId);
+        } else if (res.data.length > 0 && !res.data.some((c) => c.campaignId === campaignId)) {
+          setCampaignId(res.data[0].campaignId);
+        }
+      } catch (err) {
+        if (!isSupportBackendUnreachable(err) && active) {
+          setError(extractSupportApiError(err));
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [searchParams]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!campaignId) {
+      setError('Vui lòng chọn chiến dịch nhận hỗ trợ.');
+      return;
+    }
     if (!Number.isFinite(requestedAmount) || requestedAmount < 10000) {
       setError('Mức hỗ trợ đề nghị tối thiểu là 10.000 đ.');
+      return;
+    }
+    if (!circumstanceDetail.trim()) {
+      setError('Vui lòng trình bày chi tiết hoàn cảnh khó khăn.');
       return;
     }
     const evidenceErr = validateEvidenceClient(evidenceDocumentUrl);
@@ -51,6 +98,36 @@ export const SupportRequestForm: React.FC = () => {
       setError(evidenceErr);
       return;
     }
+
+    if (hasRealSupportJwt()) {
+      setSubmitting(true);
+      try {
+        const res = await supportApi.submitRequest({
+          campaignId,
+          requestedAmount,
+          circumstanceDetail: circumstanceDetail.trim(),
+          evidenceDocumentUrl: evidenceDocumentUrl.trim(),
+        });
+        if (res.success) {
+          pushToast({
+            type: 'success',
+            title: 'Đã nộp hồ sơ đề nghị hỗ trợ thành công',
+            description: res.data?.requestId ? `Mã hồ sơ: ${res.data.requestId}` : undefined,
+          });
+          navigate('/beneficiary/requests');
+          return;
+        }
+      } catch (err) {
+        if (!isSupportBackendUnreachable(err)) {
+          setError(extractSupportApiError(err, 'Gửi hồ sơ đề nghị hỗ trợ thất bại.'));
+          setSubmitting(false);
+          return;
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
     const res = submitSupportRequest({
       campaignId,
       requestedAmount,
@@ -66,18 +143,33 @@ export const SupportRequestForm: React.FC = () => {
 
   return (
     <div className="max-w-2xl mx-auto space-y-5">
-      <div>
-        <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-1.5">
-          SupportRequestForm — UC 2.10
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-1.5">
+            SupportRequestForm — UC 2.10
+          </span>
+          <h1 className="font-heading text-2xl font-bold text-primary-900">Lập hồ sơ đăng ký nhận hỗ trợ</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Vui lòng cung cấp chi tiết hoàn cảnh, mức hỗ trợ đề nghị và tài liệu minh chứng để Quản trị viên thẩm định.
+          </p>
+        </div>
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
+            usingRealApi
+              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+              : 'bg-slate-100 text-slate-600 border border-slate-200'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          {usingRealApi ? 'API thật' : 'Chế độ Demo'}
         </span>
-        <h1 className="font-heading text-2xl font-bold text-primary-900">Lập hồ sơ đăng ký nhận hỗ trợ</h1>
-        <p className="text-sm text-slate-600 mt-1">
-          Vui lòng cung cấp chi tiết hoàn cảnh, mức hỗ trợ đề nghị và tài liệu minh chứng để Quản trị viên thẩm định.
-        </p>
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2"
+        >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -95,11 +187,15 @@ export const SupportRequestForm: React.FC = () => {
             onChange={(e) => setCampaignId(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm"
           >
-            {openCampaigns.map((c) => (
-              <option key={c.campaignId} value={c.campaignId}>
-                {c.campaignName} ({c.targetBeneficiaryGroup})
-              </option>
-            ))}
+            {openCampaigns.length === 0 ? (
+              <option value="">Hiện không có chiến dịch nào đang mở tiếp nhận hồ sơ</option>
+            ) : (
+              openCampaigns.map((c) => (
+                <option key={c.campaignId} value={c.campaignId}>
+                  {c.campaignName} ({c.targetBeneficiaryGroup})
+                </option>
+              ))
+            )}
           </select>
         </div>
 
@@ -157,9 +253,10 @@ export const SupportRequestForm: React.FC = () => {
 
         <button
           type="submit"
-          className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm transition-colors cursor-pointer"
+          disabled={submitting || !campaignId}
+          className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
         >
-          <LifeBuoy className="w-4 h-4" />
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <LifeBuoy className="w-4 h-4" />}
           Nộp hồ sơ đề nghị hỗ trợ
         </button>
       </form>

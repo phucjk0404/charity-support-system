@@ -35,6 +35,12 @@ public class CampaignDB extends DB {
         return campaignRepository.searchCampaigns(kw, cat, st);
     }
 
+    public List<Campaign> getOpenSupportCampaigns() {
+        return campaignRepository.findAll().stream()
+                .filter(c -> "OPEN".equalsIgnoreCase(c.getStatus()) && c.isAcceptingSupportRequests())
+                .toList();
+    }
+
     public Optional<Campaign> getCampaignById(String campaignId) {
         return campaignRepository.findById(campaignId);
     }

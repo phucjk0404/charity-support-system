@@ -91,6 +91,11 @@ public class UserDB extends DB {
                 .orElseGet(() -> update(Volunteer.builder().volunteerId(accountId).build()));
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Beneficiary> getBeneficiaryById(String accountId) {
+        return retrieve(Beneficiary.class, accountId);
+    }
+
     /** Bảo đảm bản ghi mở rộng Beneficiary tồn tại trước khi tham chiếu khóa ngoại (fk_sreq_beneficiary). */
     @Transactional
     public Beneficiary ensureBeneficiaryProfile(String accountId) {
