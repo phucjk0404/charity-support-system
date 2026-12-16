@@ -66,10 +66,20 @@ VALUES
     );
 
 INSERT INTO payment_transaction (transaction_id, amount, payment_status, signature, created_at, updated_at)
-VALUES ('TXN-VNP-9981201', 5000000.00, 'SUCCESS', 'demo-hmac-verified', '2026-11-18 09:15:00', '2026-11-18 09:15:03');
+VALUES
+    ('TXN-VQR-8810101', 213500000.00, 'SUCCESS', 'demo-hmac-verified', '2026-10-12 08:30:00', '2026-10-12 08:30:04'),
+    ('TXN-VQR-8810202', 432000000.00, 'SUCCESS', 'demo-hmac-verified', '2026-10-20 14:10:00', '2026-10-20 14:10:03'),
+    ('TXN-VQR-8810303', 345000000.00, 'SUCCESS', 'demo-hmac-verified', '2026-10-25 10:45:00', '2026-10-25 10:45:02'),
+    ('TXN-VQR-8810404', 250000000.00, 'SUCCESS', 'demo-hmac-verified', '2026-06-15 11:20:00', '2026-06-15 11:20:03'),
+    ('TXN-VNP-9981201',   5000000.00, 'SUCCESS', 'demo-hmac-verified', '2026-11-18 09:15:00', '2026-11-18 09:15:03');
 
 INSERT INTO donation (donation_id, campaign_id, donor_account_id, transaction_id, amount, message, donated_at, confirmed)
-VALUES ('DON-20261101-01', 'CMP-2026-01', 'ACC-DONOR-01', 'TXN-VNP-9981201', 5000000.00, 'Chúc các em nhỏ vùng cao một mùa đông thật ấm áp!', '2026-11-18 09:15:00', TRUE);
+VALUES
+    ('DON-20261012-01', 'CMP-2026-01', 'ACC-DONOR-01', 'TXN-VQR-8810101', 213500000.00, 'Đóng góp đợt 1 cùng doanh nghiệp đồng hành mua áo ấm cho học sinh Tây Bắc.', '2026-10-12 08:30:00', TRUE),
+    ('DON-20261020-02', 'CMP-2026-02', 'ACC-DONOR-01', 'TXN-VQR-8810202', 432000000.00, 'Chung tay cứu trợ khẩn cấp đồng bào Quảng Bình và Quảng Trị sau bão lũ.', '2026-10-20 14:10:00', TRUE),
+    ('DON-20261025-03', 'CMP-2026-03', 'ACC-DONOR-01', 'TXN-VQR-8810303', 345000000.00, 'Ủng hộ chi phí phẫu thuật tim bẩm sinh cho các em nhỏ.', '2026-10-25 10:45:00', TRUE),
+    ('DON-20260615-04', 'CMP-2026-04', 'ACC-DONOR-01', 'TXN-VQR-8810404', 250000000.00, 'Tài trợ xây dựng hệ thống lọc nước sạch bản làng Đồng Văn.', '2026-06-15 11:20:00', TRUE),
+    ('DON-20261101-01', 'CMP-2026-01', 'ACC-DONOR-01', 'TXN-VNP-9981201',   5000000.00, 'Chúc các em nhỏ vùng cao một mùa đông thật ấm áp!', '2026-11-18 09:15:00', TRUE);
 
 INSERT INTO volunteer_registration (registration_id, campaign_id, volunteer_id, note, registered_at, review_status, version)
 VALUES ('VREG-001', 'CMP-2026-01', 'ACC-VOL-01', 'Đã từng tham gia 3 chuyến thiện nguyện Tây Bắc.', '2026-12-02 10:20:00', 'PENDING', 1);
