@@ -10,21 +10,14 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import {
-  BarChart3,
   Download,
   FilePlus2,
-  PlusCircle,
-  TrendingUp,
-  TrendingDown,
-  Wallet,
-  Database,
   RefreshCw,
   AlertCircle,
   Loader2,
   Eye,
   X,
   CheckCircle2,
-  ReceiptText,
   FileSpreadsheet,
   AlertTriangle,
 } from 'lucide-react';
@@ -45,7 +38,6 @@ import { downloadCsv, formatDate, formatDateTime, formatVND } from '../../utils/
 
 type ReconcileTab = 'DONATIONS' | 'EXPENSES';
 
-/** FinancialReportForm — Presentation Form (UC 2.17: Lập báo cáo tài chính & UC 2.20: Tổng hợp dữ liệu thu chi) */
 export const FinancialReportForm: React.FC = () => {
   const {
     campaigns: demoCampaigns,
@@ -69,21 +61,17 @@ export const FinancialReportForm: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Tab đối soát giao dịch trước khi lập báo cáo (UC 2.17 + UC 2.20)
   const [reconcileTab, setReconcileTab] = useState<ReconcileTab>('DONATIONS');
 
-  // Form ghi nhận khoản chi (Expense)
   const [expCampId, setExpCampId] = useState(demoCampaigns[0]?.campaignId || '');
   const [expAmount, setExpAmount] = useState<string>('15000000');
   const [expPurpose, setExpPurpose] = useState('');
   const [expError, setExpError] = useState('');
   const [submittingExpense, setSubmittingExpense] = useState(false);
 
-  // Modal xác nhận lập báo cáo (Alt 3.17.2.2.4 — Nhân viên kế toán kiểm tra & xác nhận / hủy)
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [savingReport, setSavingReport] = useState(false);
 
-  // Modal xem chi tiết báo cáo đã lưu & tải CSV
   const [detailModal, setDetailModal] = useState<FinancialReportDetailDTO | null>(null);
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
@@ -239,7 +227,7 @@ export const FinancialReportForm: React.FC = () => {
   ]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const chartData = useMemo(() => {
@@ -290,7 +278,7 @@ export const FinancialReportForm: React.FC = () => {
       });
       pushToast({
         type: 'success',
-        title: 'Lập và lưu báo cáo tài chính thành công',
+        title: 'Đã lưu báo cáo tài chính',
         description: res.data
           ? `${res.data.reportId} (${res.data.donationCount} khoản thu, ${res.data.expenseCount} khoản chi)`
           : undefined,
@@ -402,8 +390,8 @@ export const FinancialReportForm: React.FC = () => {
       URL.revokeObjectURL(url);
       pushToast({
         type: 'success',
-        title: 'Đã xuất file CSV từ Backend',
-        description: `${report.reportId}.csv (UTF-8 BOM)`,
+        title: 'Đã tải xuống báo cáo CSV',
+        description: `${report.reportId}.csv`,
       });
     } catch (err) {
       setError(extractFinanceApiError(err, 'Không thể xuất file CSV cho báo cáo này.'));
@@ -431,36 +419,21 @@ export const FinancialReportForm: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold">
-              FinancialReportForm — UC 2.17 &amp; UC 2.20
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                useRealApi
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-slate-100 text-slate-600 border-slate-200'
-              }`}
-            >
-              <Database className="w-3 h-3" />
-              {useRealApi ? 'API thật' : 'Demo UI'}
-            </span>
-          </div>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">
-            Tổng hợp thu – chi &amp; Lập báo cáo tài chính
+          <h1 className="font-editorial text-2xl font-semibold text-[#202722]">
+            Báo cáo tài chính &amp; Đối soát thu chi
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Tổng hợp chỉ tính các khoản quyên góp đã xác nhận thành công (confirmed) và khoản chi trong đúng kỳ báo cáo.
+          <p className="text-sm text-[#606B65] mt-1">
+            Tổng hợp các khoản quyên góp đã xác nhận và chi phí giải ngân theo từng kỳ kế toán.
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={loadData}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#202722] transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Làm mới
@@ -469,7 +442,7 @@ export const FinancialReportForm: React.FC = () => {
             type="button"
             onClick={handleExportCurrentAggregationCsv}
             disabled={!aggregation || !aggregation.hasData}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-primary-600 text-primary-700 hover:bg-primary-50 disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#174A3A] text-[#174A3A] hover:bg-[#EDF4F1] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-medium transition-colors cursor-pointer"
           >
             <FileSpreadsheet className="w-4 h-4" />
             Xuất bảng tổng hợp CSV
@@ -477,20 +450,20 @@ export const FinancialReportForm: React.FC = () => {
         </div>
       </div>
 
-      {/* Scope & Generate Report Bar */}
+      {/* Period & Scope Controls */}
       <form
         onSubmit={handleRequestGenerateReport}
-        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
+        className="bg-white rounded-xl border border-[#E5E7E2] p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
       >
         <div className="md:col-span-4">
-          <label htmlFor="fr-scope" className="block text-xs font-semibold text-slate-600 mb-1">
+          <label htmlFor="fr-scope" className="block text-xs font-medium text-[#606B65] mb-1.5">
             Phạm vi chiến dịch
           </label>
           <select
             id="fr-scope"
             value={scope}
             onChange={(e) => setScope(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+            className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
           >
             <option value="ALL">Toàn bộ chiến dịch ({campaignOptions.length})</option>
             {campaignOptions.map((c) => (
@@ -501,34 +474,30 @@ export const FinancialReportForm: React.FC = () => {
           </select>
         </div>
         <div className="md:col-span-3">
-          <label htmlFor="fr-from" className="block text-xs font-semibold text-slate-600 mb-1">
-            Từ ngày *
+          <label htmlFor="fr-from" className="block text-xs font-medium text-[#606B65] mb-1.5">
+            Từ ngày <span className="text-[#A62C2B]">*</span>
           </label>
           <input
             id="fr-from"
             type="date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 ${
-              dateRangeInvalid
-                ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
+            className={`w-full px-3 py-2 rounded-lg border text-sm bg-white text-[#202722] focus:outline-none ${
+              dateRangeInvalid ? 'border-[#A62C2B]' : 'border-[#E5E7E2] focus:border-[#174A3A]'
             }`}
           />
         </div>
         <div className="md:col-span-3">
-          <label htmlFor="fr-to" className="block text-xs font-semibold text-slate-600 mb-1">
-            Đến ngày *
+          <label htmlFor="fr-to" className="block text-xs font-medium text-[#606B65] mb-1.5">
+            Đến ngày <span className="text-[#A62C2B]">*</span>
           </label>
           <input
             id="fr-to"
             type="date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 ${
-              dateRangeInvalid
-                ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
+            className={`w-full px-3 py-2 rounded-lg border text-sm bg-white text-[#202722] focus:outline-none ${
+              dateRangeInvalid ? 'border-[#A62C2B]' : 'border-[#E5E7E2] focus:border-[#174A3A]'
             }`}
           />
         </div>
@@ -536,7 +505,7 @@ export const FinancialReportForm: React.FC = () => {
           <button
             type="submit"
             disabled={loading || dateRangeInvalid || !aggregation?.hasData}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors cursor-pointer"
           >
             <FilePlus2 className="w-4 h-4" />
             Lập báo cáo
@@ -545,113 +514,110 @@ export const FinancialReportForm: React.FC = () => {
       </form>
 
       {error && (
-        <div className="flex items-center gap-2.5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        <div className="flex items-center gap-2.5 p-3.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-[#A62C2B] text-sm">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {!error && aggregation && !aggregation.hasData && (
-        <div className="flex items-center gap-2.5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+        <div className="flex items-center gap-2.5 p-3.5 rounded-lg bg-[#FBF5EC] border border-[#E8D5BA] text-[#9A5B13] text-sm">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>
-            Không có giao dịch quyên góp đã xác nhận hoặc khoản chi nào trong phạm vi và khoảng thời gian đã chọn. Vui lòng thay đổi phạm vi để lập báo cáo.
+            Không có giao dịch quyên góp đã xác nhận hoặc khoản chi nào trong phạm vi và khoảng thời gian đã chọn.
           </span>
         </div>
       )}
 
-      {/* Financial KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-medium">
-              Tổng thu quyên góp ({aggregation?.donationCount ?? 0} giao dịch)
-            </p>
-            <p className="font-heading text-xl font-bold text-emerald-700 tabular-nums mt-0.5">
-              {formatVND(aggregation?.totalIncome ?? 0)}
-            </p>
-          </div>
+      {/* Financial Summary Ledger Strip */}
+      <div className="bg-white rounded-xl border border-[#E5E7E2] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E5E7E2]">
+        <div className="p-5">
+          <p className="text-xs text-[#606B65]">
+            Tổng thu đã đối soát ({aggregation?.donationCount ?? 0} giao dịch)
+          </p>
+          <p className="font-editorial text-2xl font-semibold text-[#174A3A] tabular-nums mt-1">
+            {formatVND(aggregation?.totalIncome ?? 0)}
+          </p>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
-          <div className="w-12 h-12 rounded-xl bg-cta-50 text-cta-600 flex items-center justify-center shrink-0">
-            <TrendingDown className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-medium">
-              Tổng chi đã hạch toán ({aggregation?.expenseCount ?? 0} khoản chi)
-            </p>
-            <p className="font-heading text-xl font-bold text-cta-700 tabular-nums mt-0.5">
-              {formatVND(aggregation?.totalExpense ?? 0)}
-            </p>
-          </div>
+        <div className="p-5">
+          <p className="text-xs text-[#606B65]">
+            Tổng chi đã giải ngân ({aggregation?.expenseCount ?? 0} khoản chi)
+          </p>
+          <p className="font-editorial text-2xl font-semibold text-[#C65D32] tabular-nums mt-1">
+            {formatVND(aggregation?.totalExpense ?? 0)}
+          </p>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
-          <div className="w-12 h-12 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
-            <Wallet className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-medium">Chênh lệch thu – chi trong kỳ</p>
-            <p className="font-heading text-xl font-bold text-primary-900 tabular-nums mt-0.5">
-              {formatVND(aggregation?.balanceDifference ?? 0)}
-            </p>
-          </div>
+        <div className="p-5">
+          <p className="text-xs text-[#606B65]">Số dư tồn quỹ trong kỳ</p>
+          <p className="font-editorial text-2xl font-semibold text-[#202722] tabular-nums mt-1">
+            {formatVND(aggregation?.balanceDifference ?? 0)}
+          </p>
         </div>
       </div>
 
-      {/* Grouped Bar Chart + Record Expense */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      {/* Bar Chart + Record Expense */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="lg:col-span-2 bg-white rounded-xl border border-[#E5E7E2] p-5">
           <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <h2 className="font-heading text-base font-bold text-primary-900 flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-primary-600" />
-              Biểu đồ đối soát Thu – Chi trong kỳ (Triệu VND)
+            <h2 className="font-editorial text-base font-semibold text-[#202722]">
+              Biểu đồ đối soát thu – chi theo chiến dịch (Triệu VND)
             </h2>
-            <span className="text-xs text-slate-500">
-              {fromDate} → {toDate}
+            <span className="text-xs text-[#606B65] tabular-nums">
+              {fromDate} đến {toDate}
             </span>
           </div>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#475569' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7E2" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#606B65' }} axisLine={{ stroke: '#E5E7E2' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#606B65' }} axisLine={false} tickLine={false} />
                 <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#FFFFFF',
+                    borderColor: '#E5E7E2',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    color: '#202722',
+                  }}
                   formatter={(value: number, name: string) => [
-                    `${value.toLocaleString('vi-VN')} triệu ₫`,
+                    `${value.toLocaleString('vi-VN')} triệu đ`,
                     name === 'thu' ? 'Tổng thu' : 'Tổng chi',
                   ]}
                 />
                 <Legend formatter={(v) => (v === 'thu' ? 'Tổng thu (Triệu VND)' : 'Tổng chi (Triệu VND)')} />
-                <Bar dataKey="thu" fill="#0891B2" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="chi" fill="#F97316" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="thu" fill="#174A3A" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="chi" fill="#C65D32" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Add Expense quick panel */}
+        {/* Record Expense Panel */}
         <form
           onSubmit={handleAddExpense}
           noValidate
-          className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5"
+          className="bg-white rounded-xl border border-[#E5E7E2] p-5 space-y-4"
         >
-          <h2 className="font-heading text-base font-bold text-primary-900 flex items-center gap-2">
-            <PlusCircle className="w-5 h-5 text-cta-500" />
-            Ghi nhận khoản chi mới (Expense)
-          </h2>
+          <div>
+            <h2 className="font-editorial text-base font-semibold text-[#202722]">
+              Ghi nhận khoản chi mới
+            </h2>
+            <p className="text-xs text-[#606B65] mt-0.5">
+              Hạch toán chứng từ giải ngân trực tiếp vào sổ chi của chiến dịch.
+            </p>
+          </div>
+
           {expError && (
-            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-1.5">
+            <div className="p-2.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-[#A62C2B] text-xs flex items-start gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>{expError}</span>
             </div>
           )}
+
           <div>
-            <label htmlFor="exp-camp" className="block text-xs font-semibold text-slate-600 mb-1">
-              Chiến dịch *
+            <label htmlFor="exp-camp" className="block text-xs font-medium text-[#202722] mb-1">
+              Chiến dịch <span className="text-[#A62C2B]">*</span>
             </label>
             <select
               id="exp-camp"
@@ -660,7 +626,7 @@ export const FinancialReportForm: React.FC = () => {
                 setExpCampId(e.target.value);
                 setExpError('');
               }}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-xs text-[#202722] focus:outline-none focus:border-[#174A3A]"
             >
               {campaignOptions.map((c) => (
                 <option key={c.campaignId} value={c.campaignId}>
@@ -669,26 +635,28 @@ export const FinancialReportForm: React.FC = () => {
               ))}
             </select>
           </div>
+
           <div>
-            <label htmlFor="exp-amount" className="block text-xs font-semibold text-slate-600 mb-1">
-              Số tiền chi (VND) *
+            <label htmlFor="exp-amount" className="block text-xs font-medium text-[#202722] mb-1">
+              Số tiền chi (VND) <span className="text-[#A62C2B]">*</span>
             </label>
             <input
               id="exp-amount"
               type="number"
               min={1000}
-              step={100000}
+              step={1000}
               value={expAmount}
               onChange={(e) => {
                 setExpAmount(e.target.value);
                 setExpError('');
               }}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-bold tabular-nums"
+              className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm font-semibold text-[#202722] tabular-nums focus:outline-none focus:border-[#174A3A]"
             />
           </div>
+
           <div>
-            <label htmlFor="exp-purpose" className="block text-xs font-semibold text-slate-600 mb-1">
-              Mục đích chi &amp; số hóa đơn *
+            <label htmlFor="exp-purpose" className="block text-xs font-medium text-[#202722] mb-1">
+              Mục đích chi và số hóa đơn <span className="text-[#A62C2B]">*</span>
             </label>
             <textarea
               id="exp-purpose"
@@ -699,13 +667,14 @@ export const FinancialReportForm: React.FC = () => {
                 setExpError('');
               }}
               placeholder="VD: Mua 300 thùng mì và nước sạch cứu trợ đợt 2 (HĐ VAT #00215)"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-xs text-[#202722] focus:outline-none focus:border-[#174A3A]"
             />
           </div>
+
           <button
             type="submit"
             disabled={submittingExpense}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-cta-500 hover:bg-cta-600 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-60 text-white text-xs font-medium transition-colors cursor-pointer"
           >
             {submittingExpense ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
             Hạch toán khoản chi
@@ -713,35 +682,34 @@ export const FinancialReportForm: React.FC = () => {
         </form>
       </div>
 
-      {/* Transaction Reconciliation Panel (UC 2.17 + UC 2.20: Kiểm tra & đối soát giao dịch trước khi xác nhận) */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-heading text-sm font-bold text-primary-900 flex items-center gap-2">
-            <ReceiptText className="w-4 h-4 text-primary-600" />
-            Chi tiết giao dịch đối soát trong kỳ (UC 2.20)
+      {/* Transaction Reconciliation Ledger */}
+      <div className="bg-white rounded-xl border border-[#E5E7E2] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E5E7E2] bg-[#FAF9F6] flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-editorial text-base font-semibold text-[#202722]">
+            Sổ chi tiết giao dịch trong kỳ
           </h2>
-          <div className="flex gap-1.5">
+          <div className="inline-flex gap-1 p-1 rounded-lg bg-white border border-[#E5E7E2]">
             <button
               type="button"
               onClick={() => setReconcileTab('DONATIONS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer tabular-nums ${
                 reconcileTab === 'DONATIONS'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                  ? 'bg-[#174A3A] text-white'
+                  : 'text-[#606B65] hover:text-[#202722]'
               }`}
             >
-              Quyên góp đã xác nhận ({aggregation?.donationCount ?? 0})
+              Khoản thu đã xác nhận ({aggregation?.donationCount ?? 0})
             </button>
             <button
               type="button"
               onClick={() => setReconcileTab('EXPENSES')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer tabular-nums ${
                 reconcileTab === 'EXPENSES'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                  ? 'bg-[#174A3A] text-white'
+                  : 'text-[#606B65] hover:text-[#202722]'
               }`}
             >
-              Khoản chi hạch toán ({aggregation?.expenseCount ?? 0})
+              Khoản chi giải ngân ({aggregation?.expenseCount ?? 0})
             </button>
           </div>
         </div>
@@ -750,37 +718,37 @@ export const FinancialReportForm: React.FC = () => {
           {reconcileTab === 'DONATIONS' ? (
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-white text-slate-600 font-semibold uppercase">
-                  <th className="py-3 px-4">Mã quyên góp</th>
+                <tr className="border-b border-[#E5E7E2] bg-white text-[#606B65] font-medium">
+                  <th className="py-3 px-4">Mã biên nhận</th>
                   <th className="py-3 px-4">Chiến dịch</th>
                   <th className="py-3 px-4">Nhà hảo tâm</th>
                   <th className="py-3 px-4">Thời gian</th>
                   <th className="py-3 px-4 text-right">Số tiền</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E5E7E2]">
                 {(aggregation?.donations || []).length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-500">
+                    <td colSpan={5} className="py-8 text-center text-[#606B65]">
                       Không có khoản quyên góp đã xác nhận nào trong kỳ báo cáo này.
                     </td>
                   </tr>
                 ) : (
                   (aggregation?.donations || []).map((d) => (
-                    <tr key={d.donationId} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-mono font-semibold text-primary-800">
+                    <tr key={d.donationId} className="hover:bg-[#FAF9F6] transition-colors">
+                      <td className="py-3 px-4 font-mono font-medium text-[#174A3A]">
                         {d.donationId}
-                        <span className="block text-[10px] text-slate-400">{d.transactionId}</span>
+                        <span className="block text-[11px] text-[#606B65] font-normal">{d.transactionId}</span>
                       </td>
                       <td className="py-3 px-4">
-                        <span className="font-medium text-slate-900">{d.campaignName}</span>
-                        <span className="block text-[11px] text-slate-500">{d.campaignId}</span>
+                        <span className="font-medium text-[#202722]">{d.campaignName}</span>
+                        <span className="block text-[11px] text-[#606B65]">{d.campaignId}</span>
                       </td>
-                      <td className="py-3 px-4 text-slate-700">{d.donorName}</td>
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 text-[#202722]">{d.donorName}</td>
+                      <td className="py-3 px-4 text-[#606B65] whitespace-nowrap tabular-nums">
                         {formatDateTime(d.donatedAt)}
                       </td>
-                      <td className="py-3 px-4 text-right font-bold text-emerald-700 tabular-nums">
+                      <td className="py-3 px-4 text-right font-semibold text-[#1E6F4E] tabular-nums whitespace-nowrap">
                         +{formatVND(d.amount)}
                       </td>
                     </tr>
@@ -791,39 +759,37 @@ export const FinancialReportForm: React.FC = () => {
           ) : (
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-white text-slate-600 font-semibold uppercase">
-                  <th className="py-3 px-4">Mã chi</th>
+                <tr className="border-b border-[#E5E7E2] bg-white text-[#606B65] font-medium">
+                  <th className="py-3 px-4">Mã chứng từ chi</th>
                   <th className="py-3 px-4">Chiến dịch</th>
                   <th className="py-3 px-4">Mục đích chi</th>
                   <th className="py-3 px-4">Người hạch toán &amp; Thời gian</th>
                   <th className="py-3 px-4 text-right">Số tiền</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E5E7E2]">
                 {(aggregation?.expenses || []).length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-500">
+                    <td colSpan={5} className="py-8 text-center text-[#606B65]">
                       Không có khoản chi nào được ghi nhận trong kỳ báo cáo này.
                     </td>
                   </tr>
                 ) : (
                   (aggregation?.expenses || []).map((e) => (
-                    <tr key={e.expenseId} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-mono font-semibold text-slate-800">
-                        {e.expenseId}
-                      </td>
+                    <tr key={e.expenseId} className="hover:bg-[#FAF9F6] transition-colors">
+                      <td className="py-3 px-4 font-mono font-medium text-[#202722]">{e.expenseId}</td>
                       <td className="py-3 px-4">
-                        <span className="font-medium text-slate-900">{e.campaignName}</span>
-                        <span className="block text-[11px] text-slate-500">{e.campaignId}</span>
+                        <span className="font-medium text-[#202722]">{e.campaignName}</span>
+                        <span className="block text-[11px] text-[#606B65]">{e.campaignId}</span>
                       </td>
-                      <td className="py-3 px-4 text-slate-700 max-w-xs">{e.purpose}</td>
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 text-[#202722] max-w-xs">{e.purpose}</td>
+                      <td className="py-3 px-4 text-[#606B65] whitespace-nowrap">
                         {e.recordedByName || e.recordedBy}
-                        <span className="block text-[11px] text-slate-400">
+                        <span className="block text-[11px] tabular-nums">
                           {formatDateTime(e.recordedAt)}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right font-bold text-cta-700 tabular-nums">
+                      <td className="py-3 px-4 text-right font-semibold text-[#C65D32] tabular-nums whitespace-nowrap">
                         -{formatVND(e.amount)}
                       </td>
                     </tr>
@@ -835,66 +801,63 @@ export const FinancialReportForm: React.FC = () => {
         </div>
       </div>
 
-      {/* Saved Reports Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50">
-          <h2 className="font-heading text-sm font-bold text-primary-900">
+      {/* Saved Reports History */}
+      <div className="bg-white rounded-xl border border-[#E5E7E2] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E5E7E2] bg-[#FAF9F6]">
+          <h2 className="font-editorial text-base font-semibold text-[#202722]">
             Lịch sử báo cáo tài chính đã lưu ({reports.length})
           </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase bg-white">
+              <tr className="border-b border-[#E5E7E2] text-xs font-medium text-[#606B65] bg-white">
                 <th className="py-3 px-4">Mã báo cáo</th>
                 <th className="py-3 px-4">Phạm vi &amp; Kỳ</th>
                 <th className="py-3 px-4 text-right">Tổng thu</th>
                 <th className="py-3 px-4 text-right">Tổng chi</th>
-                <th className="py-3 px-4 text-right">Chênh lệch</th>
+                <th className="py-3 px-4 text-right">Số dư</th>
                 <th className="py-3 px-4">Người lập</th>
                 <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E5E7E2]">
               {reports.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-xs text-slate-500">
-                    Chưa có báo cáo tài chính nào được lưu. Chọn phạm vi và bấm &ldquo;Lập báo cáo&rdquo; để tạo mới.
+                  <td colSpan={7} className="py-10 text-center text-xs text-[#606B65]">
+                    Chưa có báo cáo tài chính nào được lưu. Chọn phạm vi và nhấn &ldquo;Lập báo cáo&rdquo; để tạo mới.
                   </td>
                 </tr>
               ) : (
                 reports.map((r) => (
-                  <tr key={r.reportId} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono text-xs font-semibold text-primary-800">
-                      {r.reportId}
-                    </td>
+                  <tr key={r.reportId} className="hover:bg-[#FAF9F6] transition-colors">
+                    <td className="py-3 px-4 font-mono text-xs font-medium text-[#174A3A]">{r.reportId}</td>
                     <td className="py-3 px-4">
-                      <p className="text-xs font-semibold text-slate-900">{r.campaignScope}</p>
-                      <p className="text-[11px] text-slate-500">
-                        Kỳ: {formatDate(r.fromDate)} → {formatDate(r.toDate)}
-                        {useRealApi ? ` • ${r.donationCount} thu / ${r.expenseCount} chi` : ''}
+                      <p className="text-xs font-medium text-[#202722]">{r.campaignScope}</p>
+                      <p className="text-xs text-[#606B65] tabular-nums mt-0.5">
+                        {formatDate(r.fromDate)} – {formatDate(r.toDate)}
+                        {useRealApi ? ` · ${r.donationCount} thu / ${r.expenseCount} chi` : ''}
                       </p>
                     </td>
-                    <td className="py-3 px-4 text-right text-xs font-bold text-emerald-700 tabular-nums">
+                    <td className="py-3 px-4 text-right text-xs font-semibold text-[#1E6F4E] tabular-nums whitespace-nowrap">
                       {formatVND(r.totalIncome)}
                     </td>
-                    <td className="py-3 px-4 text-right text-xs font-bold text-cta-700 tabular-nums">
+                    <td className="py-3 px-4 text-right text-xs font-semibold text-[#C65D32] tabular-nums whitespace-nowrap">
                       {formatVND(r.totalExpense)}
                     </td>
-                    <td className="py-3 px-4 text-right text-xs font-bold text-primary-900 tabular-nums">
+                    <td className="py-3 px-4 text-right text-xs font-semibold text-[#202722] tabular-nums whitespace-nowrap">
                       {formatVND(r.balanceDifference)}
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-600">
-                      {r.createdByName || r.createdBy}
-                      <br />
-                      <span className="text-[11px] text-slate-400">{formatDateTime(r.createdAt)}</span>
+                    <td className="py-3 px-4 text-xs text-[#606B65]">
+                      <span className="text-[#202722]">{r.createdByName || r.createdBy}</span>
+                      <span className="block text-[11px] tabular-nums">{formatDateTime(r.createdAt)}</span>
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                       <button
                         type="button"
-                        onClick={() => handleOpenReportDetail(r)}
+                        onClick={() => void handleOpenReportDetail(r)}
                         disabled={loadingDetailId === r.reportId}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#202722] transition-colors cursor-pointer"
                       >
                         {loadingDetailId === r.reportId ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -905,9 +868,9 @@ export const FinancialReportForm: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleExportSavedReportCsv(r)}
+                        onClick={() => void handleExportSavedReportCsv(r)}
                         disabled={exportingId === r.reportId}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-primary-200 bg-primary-50/60 hover:bg-primary-100 text-xs font-semibold text-primary-800 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#C9DDD4] bg-[#EDF4F1] hover:bg-[#DCEAE4] text-xs font-medium text-[#174A3A] transition-colors cursor-pointer"
                       >
                         {exportingId === r.reportId ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -925,91 +888,91 @@ export const FinancialReportForm: React.FC = () => {
         </div>
       </div>
 
-      {/* Confirm Generate Report Modal (UC 2.17 Alt 3.17.2.2.4) */}
+      {/* Confirm Generate Report Modal */}
       {confirmOpen && aggregation && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#202722]/45 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-report-title"
         >
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-primary-900">
-                <CheckCircle2 className="w-5 h-5 text-primary-600" />
-                <h2 id="confirm-report-title" className="font-heading text-base font-bold">
-                  Xác nhận đối soát &amp; Lưu báo cáo tài chính
+          <div className="bg-white rounded-xl max-w-lg w-full shadow-lg border border-[#E5E7E2] overflow-hidden">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#174A3A]" />
+                <h2 id="confirm-report-title" className="font-editorial text-lg font-semibold text-[#202722]">
+                  Xác nhận lưu báo cáo tài chính
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setConfirmOpen(false)}
                 disabled={savingReport}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Đóng"
+                className="p-1.5 rounded-md text-[#606B65] hover:bg-[#ECEEE9] hover:text-[#202722] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-6 space-y-4 text-sm text-slate-700">
-              <div className="space-y-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div className="p-6 space-y-4 text-xs text-[#202722]">
+              <div className="space-y-1.5 bg-[#FAF9F6] border border-[#E5E7E2] rounded-lg p-4">
                 <p>
-                  <span className="text-slate-500">Phạm vi:</span>{' '}
-                  <strong className="text-slate-900">{aggregation.campaignScope}</strong>
+                  <span className="text-[#606B65]">Phạm vi:</span>{' '}
+                  <strong className="text-[#202722]">{aggregation.campaignScope}</strong>
                 </p>
                 <p>
-                  <span className="text-slate-500">Kỳ báo cáo:</span>{' '}
-                  <strong className="text-slate-900">
-                    {fromDate} → {toDate}
+                  <span className="text-[#606B65]">Kỳ báo cáo:</span>{' '}
+                  <strong className="text-[#202722] tabular-nums">
+                    {fromDate} đến {toDate}
                   </strong>
                 </p>
                 <p>
-                  <span className="text-slate-500">Số giao dịch đối soát:</span>{' '}
-                  <strong className="text-slate-900 tabular-nums">
-                    {aggregation.donationCount} khoản thu xác nhận • {aggregation.expenseCount} khoản chi
+                  <span className="text-[#606B65]">Số giao dịch đối soát:</span>{' '}
+                  <strong className="text-[#202722] tabular-nums">
+                    {aggregation.donationCount} khoản thu · {aggregation.expenseCount} khoản chi
                   </strong>
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 text-center">
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
-                  <p className="text-[11px] text-emerald-700 font-medium">Tổng thu</p>
-                  <p className="font-heading text-xs font-bold text-emerald-800 tabular-nums mt-0.5">
+              <div className="grid grid-cols-3 divide-x divide-[#E5E7E2] rounded-lg border border-[#E5E7E2] text-center bg-white">
+                <div className="p-3">
+                  <p className="text-[11px] text-[#606B65]">Tổng thu</p>
+                  <p className="text-xs font-semibold text-[#1E6F4E] tabular-nums mt-1">
                     {formatVND(aggregation.totalIncome)}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-cta-50 border border-cta-100">
-                  <p className="text-[11px] text-cta-700 font-medium">Tổng chi</p>
-                  <p className="font-heading text-xs font-bold text-cta-800 tabular-nums mt-0.5">
+                <div className="p-3">
+                  <p className="text-[11px] text-[#606B65]">Tổng chi</p>
+                  <p className="text-xs font-semibold text-[#C65D32] tabular-nums mt-1">
                     {formatVND(aggregation.totalExpense)}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-primary-50 border border-primary-100">
-                  <p className="text-[11px] text-primary-700 font-medium">Chênh lệch</p>
-                  <p className="font-heading text-xs font-bold text-primary-900 tabular-nums mt-0.5">
+                <div className="p-3">
+                  <p className="text-[11px] text-[#606B65]">Chênh lệch</p>
+                  <p className="text-xs font-semibold text-[#202722] tabular-nums mt-1">
                     {formatVND(aggregation.balanceDifference)}
                   </p>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-500">
-                Hệ thống sẽ lưu báo cáo kèm liên kết cố định tới từng giao dịch trong{' '}
-                <code>financial_report_donation</code> và <code>financial_report_expense</code> để phục vụ tra cứu và đối chiếu sau này.
+              <p className="text-xs text-[#606B65] leading-relaxed">
+                Hệ thống sẽ lưu cố định báo cáo kèm danh sách chứng từ thu và chi liên quan để phục vụ kiểm toán và tra cứu đối chiếu sau này.
               </p>
             </div>
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-t border-[#E5E7E2] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmOpen(false)}
                 disabled={savingReport}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[#E5E7E2] bg-white text-xs font-medium text-[#202722] hover:bg-[#F3F2EC] cursor-pointer"
               >
-                Hủy (chưa khớp số liệu)
+                Hủy
               </button>
               <button
                 type="button"
-                onClick={handleConfirmGenerateReport}
+                onClick={() => void handleConfirmGenerateReport()}
                 disabled={savingReport}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-60 text-white text-xs font-medium cursor-pointer"
               >
                 {savingReport ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1023,89 +986,88 @@ export const FinancialReportForm: React.FC = () => {
         </div>
       )}
 
-      {/* Report Detail Modal (UC 2.17 Audit Trail) */}
+      {/* Report Detail Modal */}
       {detailModal && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-[#202722]/45 flex items-center justify-center p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="report-detail-title"
         >
-          <div className="bg-white rounded-2xl max-w-3xl w-full shadow-xl border border-slate-200 overflow-hidden my-8">
-            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-white rounded-xl max-w-3xl w-full shadow-lg border border-[#E5E7E2] overflow-hidden my-8">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-semibold text-primary-700">
-                  Chi tiết báo cáo tài chính — UC 2.17
-                </p>
-                <h2 id="report-detail-title" className="font-heading text-base font-bold text-slate-900">
-                  {detailModal.reportId} • {detailModal.campaignScope}
+                <p className="text-xs text-[#606B65]">Chi tiết báo cáo tài chính</p>
+                <h2 id="report-detail-title" className="font-editorial text-lg font-semibold text-[#202722]">
+                  {detailModal.reportId} · {detailModal.campaignScope}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailModal(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Đóng"
+                className="p-1.5 rounded-md text-[#606B65] hover:bg-[#ECEEE9] hover:text-[#202722] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-100">
-                  <p className="text-emerald-700 font-medium">Tổng thu</p>
-                  <p className="font-heading text-base font-bold text-emerald-800 tabular-nums mt-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E7E2] rounded-lg border border-[#E5E7E2] bg-[#FAF9F6] text-xs">
+                <div className="p-4">
+                  <p className="text-[#606B65]">Tổng thu</p>
+                  <p className="font-editorial text-lg font-semibold text-[#1E6F4E] tabular-nums mt-0.5">
                     {formatVND(detailModal.totalIncome)}
                   </p>
                 </div>
-                <div className="p-3.5 rounded-xl bg-cta-50 border border-cta-100">
-                  <p className="text-cta-700 font-medium">Tổng chi</p>
-                  <p className="font-heading text-base font-bold text-cta-800 tabular-nums mt-0.5">
+                <div className="p-4">
+                  <p className="text-[#606B65]">Tổng chi</p>
+                  <p className="font-editorial text-lg font-semibold text-[#C65D32] tabular-nums mt-0.5">
                     {formatVND(detailModal.totalExpense)}
                   </p>
                 </div>
-                <div className="p-3.5 rounded-xl bg-primary-50 border border-primary-100">
-                  <p className="text-primary-700 font-medium">Chênh lệch</p>
-                  <p className="font-heading text-base font-bold text-primary-900 tabular-nums mt-0.5">
+                <div className="p-4">
+                  <p className="text-[#606B65]">Chênh lệch</p>
+                  <p className="font-editorial text-lg font-semibold text-[#202722] tabular-nums mt-0.5">
                     {formatVND(detailModal.balanceDifference)}
                   </p>
                 </div>
               </div>
 
-              <div className="text-xs text-slate-600 flex flex-wrap gap-4">
+              <div className="text-xs text-[#606B65] flex flex-wrap gap-4 tabular-nums">
                 <span>
-                  Kỳ: <strong>{formatDate(detailModal.fromDate)}</strong> →{' '}
-                  <strong>{formatDate(detailModal.toDate)}</strong>
+                  Kỳ: <strong className="text-[#202722]">{formatDate(detailModal.fromDate)}</strong> đến{' '}
+                  <strong className="text-[#202722]">{formatDate(detailModal.toDate)}</strong>
                 </span>
                 <span>
-                  Người lập: <strong>{detailModal.createdByName || detailModal.createdBy}</strong>
+                  Người lập: <strong className="text-[#202722]">{detailModal.createdByName || detailModal.createdBy}</strong>
                 </span>
                 <span>
-                  Thời gian lập: <strong>{formatDateTime(detailModal.createdAt)}</strong>
+                  Thời gian lập: <strong className="text-[#202722]">{formatDateTime(detailModal.createdAt)}</strong>
                 </span>
               </div>
 
               <div>
-                <h3 className="text-xs font-bold uppercase text-slate-600 mb-2">
+                <h3 className="text-xs font-semibold text-[#202722] mb-2">
                   Khoản quyên góp liên kết ({detailModal.donations.length})
                 </h3>
                 {detailModal.donations.length === 0 ? (
-                  <p className="text-xs text-slate-500">Không có khoản quyên góp liên kết.</p>
+                  <p className="text-xs text-[#606B65]">Không có khoản quyên góp liên kết.</p>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="divide-y divide-[#E5E7E2] rounded-lg border border-[#E5E7E2] overflow-hidden">
                     {detailModal.donations.map((d) => (
                       <div
                         key={d.donationId}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-emerald-50/40 border border-emerald-100 text-xs"
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-white text-xs"
                       >
                         <div>
-                          <span className="font-mono font-semibold text-primary-800">{d.donationId}</span>{' '}
-                          — <span className="font-medium text-slate-900">{d.donorName}</span>
-                          <span className="block text-[11px] text-slate-500">
-                            {d.campaignName} • {formatDateTime(d.donatedAt)}
+                          <span className="font-mono font-medium text-[#174A3A]">{d.donationId}</span>{' '}
+                          — <span className="font-medium text-[#202722]">{d.donorName}</span>
+                          <span className="block text-[11px] text-[#606B65] tabular-nums">
+                            {d.campaignName} · {formatDateTime(d.donatedAt)}
                           </span>
                         </div>
-                        <span className="font-bold text-emerald-700 tabular-nums shrink-0">
+                        <span className="font-semibold text-[#1E6F4E] tabular-nums shrink-0">
                           +{formatVND(d.amount)}
                         </span>
                       </div>
@@ -1115,27 +1077,26 @@ export const FinancialReportForm: React.FC = () => {
               </div>
 
               <div>
-                <h3 className="text-xs font-bold uppercase text-slate-600 mb-2">
+                <h3 className="text-xs font-semibold text-[#202722] mb-2">
                   Khoản chi liên kết ({detailModal.expenses.length})
                 </h3>
                 {detailModal.expenses.length === 0 ? (
-                  <p className="text-xs text-slate-500">Không có khoản chi liên kết.</p>
+                  <p className="text-xs text-[#606B65]">Không có khoản chi liên kết.</p>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="divide-y divide-[#E5E7E2] rounded-lg border border-[#E5E7E2] overflow-hidden">
                     {detailModal.expenses.map((e) => (
                       <div
                         key={e.expenseId}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-white text-xs"
                       >
                         <div>
-                          <span className="font-mono font-semibold text-slate-800">{e.expenseId}</span>{' '}
-                          — <span className="font-medium text-slate-900">{e.purpose}</span>
-                          <span className="block text-[11px] text-slate-500">
-                            {e.campaignName} • {e.recordedByName || e.recordedBy} •{' '}
-                            {formatDateTime(e.recordedAt)}
+                          <span className="font-mono font-medium text-[#202722]">{e.expenseId}</span>{' '}
+                          — <span className="font-medium text-[#202722]">{e.purpose}</span>
+                          <span className="block text-[11px] text-[#606B65] tabular-nums">
+                            {e.campaignName} · {e.recordedByName || e.recordedBy} · {formatDateTime(e.recordedAt)}
                           </span>
                         </div>
-                        <span className="font-bold text-cta-700 tabular-nums shrink-0">
+                        <span className="font-semibold text-[#C65D32] tabular-nums shrink-0">
                           -{formatVND(e.amount)}
                         </span>
                       </div>
@@ -1145,11 +1106,11 @@ export const FinancialReportForm: React.FC = () => {
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-t border-[#E5E7E2] flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => handleExportSavedReportCsv(detailModal)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold cursor-pointer"
+                onClick={() => void handleExportSavedReportCsv(detailModal)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#174A3A] hover:bg-[#10382C] text-white text-xs font-medium cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Tải file CSV
@@ -1157,7 +1118,7 @@ export const FinancialReportForm: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDetailModal(null)}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[#E5E7E2] bg-white text-xs font-medium text-[#202722] hover:bg-[#F3F2EC] cursor-pointer"
               >
                 Đóng
               </button>

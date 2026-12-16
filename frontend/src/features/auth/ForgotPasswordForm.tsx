@@ -4,12 +4,6 @@ import { Mail, User, CheckCircle2, ArrowLeft, Lock, ShieldAlert, Loader2 } from 
 import { useAppStore } from '../../context/AppStoreContext';
 import { authApi, extractAuthApiError } from '../../api/auth.api';
 
-/**
- * ForgotPasswordForm — Presentation Form (UC 2.3: Quên mật khẩu).
- * Khớp chặt AS03 Use Case Design Hình 2.3.4a–c:
- * 1) verifyRecoveryAccount(account, recoveryContact) -> POST /api/auth/forgot-password/verify
- * 2) resetPassword(accountId, recoveryToken, newPassword, confirmPassword) -> POST /api/auth/forgot-password/reset
- */
 export const ForgotPasswordForm: React.FC = () => {
   const { pushToast } = useAppStore();
   const navigate = useNavigate();
@@ -74,8 +68,8 @@ export const ForgotPasswordForm: React.FC = () => {
       });
       pushToast({
         type: 'success',
-        title: 'Đặt lại mật khẩu thành công!',
-        description: 'Toàn bộ phiên đăng nhập cũ đã được hủy. Vui lòng đăng nhập lại.',
+        title: 'Đặt lại mật khẩu thành công',
+        description: 'Vui lòng đăng nhập lại bằng mật khẩu mới.',
       });
       setStep('DONE');
     } catch (err) {
@@ -85,22 +79,15 @@ export const ForgotPasswordForm: React.FC = () => {
     }
   };
 
-  const handleCancel = () => {
-    navigate('/auth/signin');
-  };
-
   return (
     <div className="max-w-md mx-auto my-8">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-7">
-        <span className="inline-block px-2.5 py-1 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-3">
-          ForgotPasswordForm — UC 2.3
-        </span>
-        <h1 className="font-heading text-2xl font-bold text-primary-900">Khôi phục mật khẩu</h1>
+      <div className="bg-white rounded-xl border border-[#E5E7E2] p-7 sm:p-8">
+        <h1 className="font-editorial text-2xl font-medium text-[#202722]">Khôi phục mật khẩu</h1>
 
         {error && (
           <div
             role="alert"
-            className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2"
+            className="mt-4 p-3 rounded-lg bg-[#FDF1F1] border border-[#EFCAC9] text-xs text-[#8E2322] flex items-start gap-2"
           >
             <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -109,57 +96,57 @@ export const ForgotPasswordForm: React.FC = () => {
 
         {step === 'VERIFY' && (
           <form onSubmit={handleVerifyAccount} className="mt-4 space-y-4">
-            <p className="text-sm text-slate-600">
-              Nhập tên đăng nhập (hoặc email) và thông tin liên hệ đã đăng ký (email hoặc số điện thoại) để xác minh tài khoản.
+            <p className="text-sm text-[#606B65] leading-relaxed">
+              Nhập tên đăng nhập (hoặc email) và thông tin liên hệ đã đăng ký để xác minh tài khoản của bạn.
             </p>
             <div>
-              <label htmlFor="fp-account" className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label htmlFor="fp-account" className="block text-sm font-medium text-[#202722] mb-1.5">
                 Tên đăng nhập hoặc Email *
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-[#606B65] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="fp-account"
                   type="text"
                   required
                   value={accountInput}
                   onChange={(e) => setAccountInput(e.target.value)}
-                  placeholder="VD: nhahaotam hoặc minhquang@gmail.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                  placeholder="Nhập tên đăng nhập hoặc email"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="fp-contact" className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label htmlFor="fp-contact" className="block text-sm font-medium text-[#202722] mb-1.5">
                 Email hoặc Số điện thoại xác minh *
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-[#606B65] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="fp-contact"
                   type="text"
                   required
                   value={recoveryContact}
                   onChange={(e) => setRecoveryContact(e.target.value)}
-                  placeholder="VD: minhquang@gmail.com hoặc 0912345678"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                  placeholder="Email hoặc số điện thoại đã đăng ký"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
                 />
               </div>
             </div>
 
-            <div className="flex gap-2.5">
+            <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={handleCancel}
-                className="w-1/3 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                onClick={() => navigate('/auth/signin')}
+                className="w-1/3 py-2.5 rounded-lg border border-[#E5E7E2] hover:bg-[#FAF9F6] text-[#202722] font-medium text-sm transition-colors cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-60 text-white font-medium text-sm transition-colors cursor-pointer"
               >
                 {submitting ? (
                   <>
@@ -167,7 +154,7 @@ export const ForgotPasswordForm: React.FC = () => {
                     <span>Đang xác minh...</span>
                   </>
                 ) : (
-                  <span>Xác minh tài khoản</span>
+                  <span>Tiếp tục</span>
                 )}
               </button>
             </div>
@@ -176,53 +163,55 @@ export const ForgotPasswordForm: React.FC = () => {
 
         {step === 'RESET' && (
           <form onSubmit={handleResetPassword} className="mt-4 space-y-4">
-            <p className="text-sm text-slate-600">
-              Đã xác minh tài khoản <strong>{verifiedUsername}</strong>. Nhập mật khẩu mới bên dưới.
+            <p className="text-sm text-[#606B65]">
+              Đã xác minh tài khoản <strong className="font-medium text-[#202722]">{verifiedUsername}</strong>. Vui lòng tạo mật khẩu mới.
             </p>
             <div>
-              <label htmlFor="fp-newpw" className="block text-sm font-medium text-slate-700 mb-1">
-                Mật khẩu mới * (tối thiểu 8 ký tự gồm chữ và số)
+              <label htmlFor="fp-newpw" className="block text-sm font-medium text-[#202722] mb-1.5">
+                Mật khẩu mới *
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-[#606B65] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="fp-newpw"
                   type="password"
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                  placeholder="Tối thiểu 8 ký tự, gồm chữ và số"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="fp-confirmpw" className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="fp-confirmpw" className="block text-sm font-medium text-[#202722] mb-1.5">
                 Xác nhận mật khẩu mới *
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-[#606B65] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="fp-confirmpw"
                   type="password"
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                  placeholder="Nhập lại mật khẩu mới"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
                 />
               </div>
             </div>
-            <div className="flex gap-2.5">
+            <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={handleCancel}
-                className="w-1/3 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                onClick={() => navigate('/auth/signin')}
+                className="w-1/3 py-2.5 rounded-lg border border-[#E5E7E2] hover:bg-[#FAF9F6] text-[#202722] font-medium text-sm transition-colors cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-60 text-white font-medium text-sm transition-colors cursor-pointer"
               >
                 {submitting ? (
                   <>
@@ -230,7 +219,7 @@ export const ForgotPasswordForm: React.FC = () => {
                     <span>Đang cập nhật...</span>
                   </>
                 ) : (
-                  <span>Cập nhật mật khẩu mới</span>
+                  <span>Cập nhật mật khẩu</span>
                 )}
               </button>
             </div>
@@ -239,10 +228,10 @@ export const ForgotPasswordForm: React.FC = () => {
 
         {step === 'DONE' && (
           <div className="mt-5 text-center space-y-3 py-3">
-            <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
-            <p className="text-sm font-semibold text-slate-900">Mật khẩu của bạn đã được cập nhật!</p>
-            <p className="text-xs text-slate-600">
-              Mật khẩu mới đã được băm một chiều bằng BCrypt, lưu an toàn vào CSDL và hủy toàn bộ phiên cũ.
+            <CheckCircle2 className="w-10 h-10 text-[#1E6F4E] mx-auto" />
+            <p className="text-sm font-medium text-[#202722]">Mật khẩu của bạn đã được cập nhật.</p>
+            <p className="text-xs text-[#606B65] leading-relaxed">
+              Các phiên đăng nhập trước đó trên thiết bị khác đã được đăng xuất để đảm bảo an toàn cho tài khoản.
             </p>
             <button
               type="button"
@@ -250,24 +239,24 @@ export const ForgotPasswordForm: React.FC = () => {
                 navigate('/auth/signin', {
                   state: {
                     registeredUsername: verifiedUsername,
-                    notice: 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.',
+                    notice: 'Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.',
                   },
                 })
               }
-              className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 cursor-pointer"
+              className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#174A3A] text-white text-sm font-medium hover:bg-[#10382C] cursor-pointer"
             >
               Đăng nhập ngay
             </button>
           </div>
         )}
 
-        <div className="mt-5 pt-4 border-t border-slate-100">
+        <div className="mt-6 pt-5 border-t border-[#E5E7E2]">
           <Link
             to="/auth/signin"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-primary-700"
+            className="inline-flex items-center gap-1.5 text-sm text-[#606B65] hover:text-[#174A3A]"
           >
             <ArrowLeft className="w-4 h-4" />
-            Quay lại trang đăng nhập
+            Quay lại đăng nhập
           </Link>
         </div>
       </div>

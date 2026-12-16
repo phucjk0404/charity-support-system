@@ -12,8 +12,8 @@ export interface CampaignEditorFormValues {
   description: string;
   targetAmount: number;
   maxVolunteers: number;
-  startDate: string; // YYYY-MM-DD
-  endDate: string; // YYYY-MM-DD
+  startDate: string;
+  endDate: string;
   status: CampaignStatus;
   acceptingDonations: boolean;
   acceptingVolunteers: boolean;
@@ -37,7 +37,6 @@ const DEFAULT_CATEGORIES = [
 
 type FieldErrors = Partial<Record<keyof CampaignEditorFormValues, string>>;
 
-/** CampaignEditorForm — Presentation Form (UC 2.16: Tạo mới / Chỉnh sửa chiến dịch) */
 export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
   initial,
   onSubmit,
@@ -177,21 +176,23 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
     }
   };
 
+  const inputClass = (hasErr?: string) =>
+    `w-full px-3 py-2 rounded-lg border text-sm bg-white text-[#202722] focus:outline-none ${
+      hasErr ? 'border-[#A62C2B] focus:border-[#A62C2B]' : 'border-[#E5E7E2] focus:border-[#174A3A]'
+    }`;
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#202722]/45 flex items-center justify-center p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="campaign-editor-title"
     >
-      <div className="bg-white rounded-2xl max-w-2xl w-full shadow-xl border border-slate-200 overflow-hidden my-8">
-        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+      <div className="bg-white rounded-xl max-w-2xl w-full shadow-lg border border-[#E5E7E2] overflow-hidden my-8">
+        <div className="px-6 py-4 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-semibold text-primary-700">CampaignEditorForm — UC 2.16</p>
-            <h2 id="campaign-editor-title" className="font-heading text-base font-bold text-slate-900">
-              {initial
-                ? `Chỉnh sửa chiến dịch (${initial.campaignId})`
-                : 'Tạo chiến dịch từ thiện mới'}
+            <h2 id="campaign-editor-title" className="font-editorial text-lg font-semibold text-[#202722]">
+              {initial ? `Chỉnh sửa chiến dịch ${initial.campaignId}` : 'Tạo chiến dịch từ thiện mới'}
             </h2>
           </div>
           <button
@@ -199,15 +200,15 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
             onClick={onClose}
             disabled={submitting}
             aria-label="Đóng biểu mẫu"
-            className="p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-[#606B65] hover:bg-[#ECEEE9] hover:text-[#202722] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSave} noValidate className="p-6 space-y-4">
           {submitError && (
-            <div className="flex items-start gap-2 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-[#A62C2B] text-xs">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{submitError}</span>
             </div>
@@ -215,8 +216,8 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label htmlFor="ce-name" className="block text-xs font-semibold text-slate-700 mb-1">
-                Tên chiến dịch *
+              <label htmlFor="ce-name" className="block text-xs font-medium text-[#202722] mb-1">
+                Tên chiến dịch <span className="text-[#A62C2B]">*</span>
               </label>
               <input
                 id="ce-name"
@@ -227,20 +228,16 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   clearFieldError('campaignName');
                 }}
                 placeholder="VD: Xuân Yêu Thương — Trao Quà Tết Cho Hộ Nghèo 2027"
-                className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 ${
-                  fieldErrors.campaignName
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
-                }`}
+                className={inputClass(fieldErrors.campaignName)}
               />
               {fieldErrors.campaignName && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.campaignName}</p>
+                <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.campaignName}</p>
               )}
             </div>
 
             <div>
-              <label htmlFor="ce-cat" className="block text-xs font-semibold text-slate-700 mb-1">
-                Phân loại *
+              <label htmlFor="ce-cat" className="block text-xs font-medium text-[#202722] mb-1">
+                Phân loại <span className="text-[#A62C2B]">*</span>
               </label>
               <select
                 id="ce-cat"
@@ -249,7 +246,7 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   setCategory(e.target.value);
                   clearFieldError('category');
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                className={inputClass(fieldErrors.category)}
               >
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
@@ -257,14 +254,12 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   </option>
                 ))}
               </select>
-              {fieldErrors.category && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.category}</p>
-              )}
+              {fieldErrors.category && <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.category}</p>}
             </div>
 
             <div>
-              <label htmlFor="ce-loc" className="block text-xs font-semibold text-slate-700 mb-1">
-                Địa điểm triển khai *
+              <label htmlFor="ce-loc" className="block text-xs font-medium text-[#202722] mb-1">
+                Địa điểm triển khai <span className="text-[#A62C2B]">*</span>
               </label>
               <input
                 id="ce-loc"
@@ -275,47 +270,37 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   clearFieldError('location');
                 }}
                 placeholder="VD: Hà Giang & Cao Bằng"
-                className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 ${
-                  fieldErrors.location
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
-                }`}
+                className={inputClass(fieldErrors.location)}
               />
-              {fieldErrors.location && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.location}</p>
-              )}
+              {fieldErrors.location && <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.location}</p>}
             </div>
 
             <div>
-              <label htmlFor="ce-target" className="block text-xs font-semibold text-slate-700 mb-1">
-                Mục tiêu tài chính (VND) *
+              <label htmlFor="ce-target" className="block text-xs font-medium text-[#202722] mb-1">
+                Mục tiêu tài chính (VND) <span className="text-[#A62C2B]">*</span>
               </label>
               <input
                 id="ce-target"
                 type="number"
                 min={1000}
-                step={1000000}
+                step={1000}
                 value={targetAmount}
                 onChange={(e) => {
                   setTargetAmount(e.target.value);
                   clearFieldError('targetAmount');
                 }}
-                className={`w-full px-3 py-2 rounded-lg border text-sm tabular-nums focus:outline-none focus:ring-2 ${
-                  fieldErrors.targetAmount
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
-                }`}
+                className={`${inputClass(fieldErrors.targetAmount)} tabular-nums`}
               />
               {fieldErrors.targetAmount && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.targetAmount}</p>
+                <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.targetAmount}</p>
               )}
             </div>
 
             <div>
-              <label htmlFor="ce-maxv" className="block text-xs font-semibold text-slate-700 mb-1">
-                Chỉ tiêu tình nguyện viên *
+              <label htmlFor="ce-maxv" className="block text-xs font-medium text-[#202722] mb-1">
+                Chỉ tiêu tình nguyện viên <span className="text-[#A62C2B]">*</span>
                 {initial ? (
-                  <span className="font-normal text-slate-500 ml-1 tabular-nums">
+                  <span className="font-normal text-[#606B65] ml-1 tabular-nums">
                     (đã duyệt: {approvedVolunteers})
                   </span>
                 ) : null}
@@ -324,25 +309,22 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                 id="ce-maxv"
                 type="number"
                 min={approvedVolunteers}
+                step={1}
                 value={maxVolunteers}
                 onChange={(e) => {
                   setMaxVolunteers(e.target.value);
                   clearFieldError('maxVolunteers');
                 }}
-                className={`w-full px-3 py-2 rounded-lg border text-sm tabular-nums focus:outline-none focus:ring-2 ${
-                  fieldErrors.maxVolunteers
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
-                }`}
+                className={`${inputClass(fieldErrors.maxVolunteers)} tabular-nums`}
               />
               {fieldErrors.maxVolunteers && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.maxVolunteers}</p>
+                <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.maxVolunteers}</p>
               )}
             </div>
 
             <div>
-              <label htmlFor="ce-start" className="block text-xs font-semibold text-slate-700 mb-1">
-                Ngày bắt đầu *
+              <label htmlFor="ce-start" className="block text-xs font-medium text-[#202722] mb-1">
+                Ngày bắt đầu <span className="text-[#A62C2B]">*</span>
               </label>
               <input
                 id="ce-start"
@@ -353,20 +335,14 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   clearFieldError('startDate');
                   clearFieldError('endDate');
                 }}
-                className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 ${
-                  fieldErrors.startDate
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
-                }`}
+                className={inputClass(fieldErrors.startDate)}
               />
-              {fieldErrors.startDate && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.startDate}</p>
-              )}
+              {fieldErrors.startDate && <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.startDate}</p>}
             </div>
 
             <div>
-              <label htmlFor="ce-end" className="block text-xs font-semibold text-slate-700 mb-1">
-                Ngày kết thúc *
+              <label htmlFor="ce-end" className="block text-xs font-medium text-[#202722] mb-1">
+                Ngày kết thúc <span className="text-[#A62C2B]">*</span>
               </label>
               <input
                 id="ce-end"
@@ -376,20 +352,14 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   setEndDate(e.target.value);
                   clearFieldError('endDate');
                 }}
-                className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 ${
-                  fieldErrors.endDate
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
-                }`}
+                className={inputClass(fieldErrors.endDate)}
               />
-              {fieldErrors.endDate && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.endDate}</p>
-              )}
+              {fieldErrors.endDate && <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.endDate}</p>}
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="ce-group" className="block text-xs font-semibold text-slate-700 mb-1">
-                Nhóm đối tượng thụ hưởng *
+              <label htmlFor="ce-group" className="block text-xs font-medium text-[#202722] mb-1">
+                Nhóm đối tượng thụ hưởng <span className="text-[#A62C2B]">*</span>
               </label>
               <input
                 id="ce-group"
@@ -400,20 +370,16 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   clearFieldError('targetBeneficiaryGroup');
                 }}
                 placeholder="VD: Hộ nghèo và trẻ em mồ côi vùng cao"
-                className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 ${
-                  fieldErrors.targetBeneficiaryGroup
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
-                }`}
+                className={inputClass(fieldErrors.targetBeneficiaryGroup)}
               />
               {fieldErrors.targetBeneficiaryGroup && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.targetBeneficiaryGroup}</p>
+                <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.targetBeneficiaryGroup}</p>
               )}
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="ce-desc" className="block text-xs font-semibold text-slate-700 mb-1">
-                Mô tả chi tiết chiến dịch *
+              <label htmlFor="ce-desc" className="block text-xs font-medium text-[#202722] mb-1">
+                Mô tả chi tiết chiến dịch <span className="text-[#A62C2B]">*</span>
               </label>
               <textarea
                 id="ce-desc"
@@ -424,25 +390,21 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   clearFieldError('description');
                 }}
                 placeholder="Mô tả mục tiêu, phạm vi hoạt động và kế hoạch phân bổ quỹ..."
-                className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 ${
-                  fieldErrors.description
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-300 focus:border-primary-600 focus:ring-primary-600/20'
-                }`}
+                className={inputClass(fieldErrors.description)}
               />
               {fieldErrors.description && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.description}</p>
+                <p className="text-xs text-[#A62C2B] mt-1">{fieldErrors.description}</p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-5 pt-2 text-xs font-medium text-slate-700">
+          <div className="flex flex-wrap gap-5 pt-2 text-xs font-medium text-[#202722]">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={acceptingDonations}
                 onChange={(e) => setAcceptingDonations(e.target.checked)}
-                className="rounded text-primary-600"
+                className="rounded accent-[#174A3A]"
               />
               Mở nhận quyên góp
             </label>
@@ -454,7 +416,7 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                   setAcceptingVolunteers(e.target.checked);
                   clearFieldError('maxVolunteers');
                 }}
-                className="rounded text-primary-600"
+                className="rounded accent-[#174A3A]"
               />
               Mở tuyển tình nguyện viên
             </label>
@@ -463,38 +425,29 @@ export const CampaignEditorForm: React.FC<CampaignEditorFormProps> = ({
                 type="checkbox"
                 checked={acceptingSupportRequests}
                 onChange={(e) => setAcceptingSupportRequests(e.target.checked)}
-                className="rounded text-primary-600"
+                className="rounded accent-[#174A3A]"
               />
               Mở tiếp nhận hồ sơ hỗ trợ
             </label>
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-4 border-t border-slate-100">
-            <span className="text-[11px] text-slate-500">
-              {initial ? `Phiên bản hiện tại: version = ${initial.version}` : 'Trạng thái khởi tạo: OPEN'}
-            </span>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={submitting}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
-              >
-                {submitting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Save className="w-3.5 h-3.5" />
-                )}
-                {initial ? 'Lưu cập nhật' : 'Tạo chiến dịch'}
-              </button>
-            </div>
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-[#E5E7E2]">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg border border-[#E5E7E2] bg-white text-xs font-medium text-[#202722] hover:bg-[#FAF9F6] transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-60 text-white text-xs font-medium transition-colors cursor-pointer"
+            >
+              {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              {initial ? 'Lưu cập nhật' : 'Tạo chiến dịch'}
+            </button>
           </div>
         </form>
       </div>

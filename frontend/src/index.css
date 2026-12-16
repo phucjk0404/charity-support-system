@@ -3,32 +3,48 @@
 @tailwind utilities;
 
 :root {
-  --color-primary: #0891B2;
-  --color-primary-hover: #0E7490;
-  --color-secondary: #22D3EE;
-  --color-cta: #F97316;
-  --color-cta-hover: #EA580C;
-  --color-background: #F8FAFC;
-  --color-surface-tint: #ECFEFF;
+  --color-primary: #174A3A;
+  --color-primary-hover: #10382C;
+  --color-accent: #C65D32;
+  --color-accent-hover: #A94B25;
+  --color-background: #FAF9F6;
   --color-surface: #FFFFFF;
-  --color-text: #0F172A;
-  --color-heading: #164E63;
-  --color-text-muted: #475569;
-  --color-success: #16A34A;
-  --color-warning: #D97706;
-  --color-danger: #DC2626;
+  --color-surface-subtle: #F3F2EC;
+  --color-text: #202722;
+  --color-text-secondary: #606B65;
+  --color-border: #E5E7E2;
+  --color-success: #1E6F4E;
+  --color-warning: #9A5B13;
+  --color-danger: #A62C2B;
 }
 
 @layer base {
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+  }
+
   body {
-    font-family: 'Noto Sans', 'Be Vietnam Pro', sans-serif;
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
     background-color: var(--color-background);
     color: var(--color-text);
+    line-height: 1.6;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    color: var(--color-text);
+    letter-spacing: -0.015em;
   }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.font-editorial {
+  font-family: 'Lora', Georgia, serif;
 }
 
 .tabular-nums {
@@ -39,5 +55,6 @@
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

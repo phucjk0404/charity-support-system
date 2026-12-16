@@ -1,30 +1,84 @@
 import React from 'react';
 
-const STATUS_MAP: Record<string, { label: string; cls: string }> = {
-  OPEN: { label: 'Đang tiếp nhận', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  CLOSED: { label: 'Đã đóng', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
-  COMPLETED: { label: 'Hoàn thành', cls: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
-  ACTIVE: { label: 'Đang hoạt động', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  LOCKED: { label: 'Đã khóa', cls: 'bg-red-50 text-red-700 border-red-200' },
-  PENDING: { label: 'Chờ duyệt', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  APPROVED: { label: 'Đã chấp thuận', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  REJECTED: { label: 'Đã từ chối', cls: 'bg-red-50 text-red-700 border-red-200' },
-  SUCCESS: { label: 'Thành công', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  FAILED: { label: 'Thất bại', cls: 'bg-red-50 text-red-700 border-red-200' },
-  PENDING_RETRY: { label: 'Chờ thử lại', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  SENT: { label: 'Đã gửi', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  ASSIGNED: { label: 'Đang tham gia', cls: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
+const STATUS_MAP: Record<string, { label: string; dot: string; cls: string }> = {
+  OPEN: {
+    label: 'Đang tiếp nhận',
+    dot: 'bg-[#1E6F4E]',
+    cls: 'bg-[#EEF6F2] text-[#174A3A] border-[#CDE2D7]',
+  },
+  CLOSED: {
+    label: 'Đã đóng',
+    dot: 'bg-[#606B65]',
+    cls: 'bg-[#F3F2EC] text-[#4C5651] border-[#E5E7E2]',
+  },
+  COMPLETED: {
+    label: 'Hoàn thành',
+    dot: 'bg-[#174A3A]',
+    cls: 'bg-[#F1F6F4] text-[#174A3A] border-[#C5DAD1]',
+  },
+  ACTIVE: {
+    label: 'Đang hoạt động',
+    dot: 'bg-[#1E6F4E]',
+    cls: 'bg-[#EEF6F2] text-[#174A3A] border-[#CDE2D7]',
+  },
+  LOCKED: {
+    label: 'Đã khóa',
+    dot: 'bg-[#A62C2B]',
+    cls: 'bg-[#FDF1F1] text-[#8E2322] border-[#EFCAC9]',
+  },
+  PENDING: {
+    label: 'Chờ thẩm định',
+    dot: 'bg-[#9A5B13]',
+    cls: 'bg-[#FDF6EC] text-[#7D490E] border-[#EED9B7]',
+  },
+  APPROVED: {
+    label: 'Đã chấp thuận',
+    dot: 'bg-[#1E6F4E]',
+    cls: 'bg-[#EEF6F2] text-[#174A3A] border-[#CDE2D7]',
+  },
+  REJECTED: {
+    label: 'Từ chối',
+    dot: 'bg-[#A62C2B]',
+    cls: 'bg-[#FDF1F1] text-[#8E2322] border-[#EFCAC9]',
+  },
+  SUCCESS: {
+    label: 'Đã xác nhận',
+    dot: 'bg-[#1E6F4E]',
+    cls: 'bg-[#EEF6F2] text-[#174A3A] border-[#CDE2D7]',
+  },
+  FAILED: {
+    label: 'Thất bại',
+    dot: 'bg-[#A62C2B]',
+    cls: 'bg-[#FDF1F1] text-[#8E2322] border-[#EFCAC9]',
+  },
+  PENDING_RETRY: {
+    label: 'Đang đối soát',
+    dot: 'bg-[#9A5B13]',
+    cls: 'bg-[#FDF6EC] text-[#7D490E] border-[#EED9B7]',
+  },
+  SENT: {
+    label: 'Đã gửi',
+    dot: 'bg-[#1E6F4E]',
+    cls: 'bg-[#EEF6F2] text-[#174A3A] border-[#CDE2D7]',
+  },
+  ASSIGNED: {
+    label: 'Đang tham gia',
+    dot: 'bg-[#174A3A]',
+    cls: 'bg-[#F1F6F4] text-[#174A3A] border-[#C5DAD1]',
+  },
 };
 
 export const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
   const cfg = STATUS_MAP[status] || {
     label: status,
-    cls: 'bg-slate-100 text-slate-700 border-slate-200',
+    dot: 'bg-[#606B65]',
+    cls: 'bg-[#F3F2EC] text-[#4C5651] border-[#E5E7E2]',
   };
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cfg.cls}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap ${cfg.cls}`}
     >
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} aria-hidden="true" />
       {cfg.label}
     </span>
   );

@@ -4,7 +4,6 @@ import {
   Pencil,
   Ban,
   Eye,
-  Database,
   RefreshCw,
   AlertCircle,
   Lock,
@@ -31,7 +30,6 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { CampaignSearchForm } from '../campaigns/CampaignSearchForm';
 import { CampaignEditorForm, CampaignEditorFormValues } from './CampaignEditorForm';
 
-/** CampaignManagementForm — Presentation Form (UC 2.16: Quản lý chiến dịch) */
 export const CampaignManagementForm: React.FC = () => {
   const {
     campaigns: demoCampaigns,
@@ -100,14 +98,14 @@ export const CampaignManagementForm: React.FC = () => {
         return Array.from(merged).sort();
       });
     } catch (err) {
-      setError(extractCampaignApiError(err, 'Không thể tải danh sách chiến dịch quản trị.'));
+      setError(extractCampaignApiError(err, 'Không thể tải danh sách chiến dịch.'));
     } finally {
       setLoading(false);
     }
   }, [useRealApi, debouncedKeyword, category, status, demoCampaigns]);
 
   useEffect(() => {
-    loadCampaigns();
+    void loadCampaigns();
   }, [loadCampaigns]);
 
   const stats = useMemo(() => {
@@ -178,7 +176,7 @@ export const CampaignManagementForm: React.FC = () => {
         });
         pushToast({
           type: 'success',
-          title: 'Cập nhật chiến dịch thành công',
+          title: 'Đã cập nhật chiến dịch',
           description: `${editorTarget.campaignId} — ${data.campaignName}`,
         });
       } else {
@@ -198,7 +196,7 @@ export const CampaignManagementForm: React.FC = () => {
         });
         pushToast({
           type: 'success',
-          title: 'Tạo chiến dịch mới thành công',
+          title: 'Đã tạo chiến dịch mới',
           description: res.data?.campaignId
             ? `${res.data.campaignId} — ${data.campaignName}`
             : data.campaignName,
@@ -238,7 +236,7 @@ export const CampaignManagementForm: React.FC = () => {
           closeStatusChoice === 'COMPLETED'
             ? 'Đã đánh dấu hoàn thành chiến dịch'
             : 'Đã đóng chiến dịch',
-        description: `${closeTarget.campaignId} đã dừng tiếp nhận quyên góp, TNV và hồ sơ hỗ trợ.`,
+        description: `${closeTarget.campaignId} đã dừng tiếp nhận quyên góp, tình nguyện viên và hồ sơ hỗ trợ.`,
       });
       setCloseTarget(null);
       await loadCampaigns();
@@ -259,36 +257,21 @@ export const CampaignManagementForm: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold">
-              CampaignManagementForm — UC 2.16
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                useRealApi
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-slate-100 text-slate-600 border-slate-200'
-              }`}
-            >
-              <Database className="w-3 h-3" />
-              {useRealApi ? 'API thật' : 'Demo UI'}
-            </span>
-          </div>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">
-            Quản lý chiến dịch từ thiện
+          <h1 className="font-editorial text-2xl font-semibold text-[#202722]">
+            Quản lý chiến dịch
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Tạo mới, cập nhật hoặc kết thúc chiến dịch. Chiến dịch đã kết thúc chỉ được xem và không thể mở lại.
+          <p className="text-sm text-[#606B65] mt-1">
+            Khởi tạo, điều chỉnh thông tin và đóng các chiến dịch khi hoàn tất mục tiêu.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={loadCampaigns}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+            onClick={() => void loadCampaigns()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#202722] transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Làm mới
@@ -296,7 +279,7 @@ export const CampaignManagementForm: React.FC = () => {
           <button
             type="button"
             onClick={() => setEditorTarget(null)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors cursor-pointer shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#174A3A] hover:bg-[#10382C] text-white text-sm font-medium transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Tạo chiến dịch mới
@@ -304,35 +287,27 @@ export const CampaignManagementForm: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-xs text-slate-500 font-medium">Hiển thị</p>
-          <p className="font-heading text-2xl font-bold text-primary-900 mt-1 tabular-nums">
-            {stats.total}
-          </p>
+      {/* Summary Strip */}
+      <div className="bg-white rounded-xl border border-[#E5E7E2] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[#E5E7E2]">
+        <div className="p-4">
+          <p className="text-xs text-[#606B65]">Tổng hiển thị</p>
+          <p className="font-editorial text-2xl font-semibold text-[#202722] mt-1 tabular-nums">{stats.total}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-xs text-slate-500 font-medium">Đang tiếp nhận</p>
-          <p className="font-heading text-2xl font-bold text-emerald-700 mt-1 tabular-nums">
-            {stats.open}
-          </p>
+        <div className="p-4">
+          <p className="text-xs text-[#606B65]">Đang tiếp nhận</p>
+          <p className="font-editorial text-2xl font-semibold text-[#174A3A] mt-1 tabular-nums">{stats.open}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-xs text-slate-500 font-medium">Hoàn thành</p>
-          <p className="font-heading text-2xl font-bold text-cyan-800 mt-1 tabular-nums">
-            {stats.completed}
-          </p>
+        <div className="p-4">
+          <p className="text-xs text-[#606B65]">Hoàn thành</p>
+          <p className="font-editorial text-2xl font-semibold text-[#1E6F4E] mt-1 tabular-nums">{stats.completed}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-xs text-slate-500 font-medium">Đã đóng</p>
-          <p className="font-heading text-2xl font-bold text-slate-600 mt-1 tabular-nums">
-            {stats.closed}
-          </p>
+        <div className="p-4">
+          <p className="text-xs text-[#606B65]">Đã đóng</p>
+          <p className="font-editorial text-2xl font-semibold text-[#606B65] mt-1 tabular-nums">{stats.closed}</p>
         </div>
       </div>
 
-      {/* Search & Filter (UC 2.16 Main Flow) */}
+      {/* Filter Bar */}
       <CampaignSearchForm
         keyword={keyword}
         category={category}
@@ -343,54 +318,54 @@ export const CampaignManagementForm: React.FC = () => {
         onCategoryChange={setCategory}
         onStatusChange={setStatus}
         onReset={handleResetFilters}
-        subtitle="Tìm kiếm & lọc chiến dịch quản trị (UC 2.16)"
+        subtitle=""
       />
 
       {error && (
-        <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-[#A62C2B] text-sm">
           <span className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             {error}
           </span>
           <button
             type="button"
-            onClick={loadCampaigns}
-            className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-xs font-semibold hover:bg-red-100 cursor-pointer"
+            onClick={() => void loadCampaigns()}
+            className="px-3 py-1 rounded-md bg-white border border-[#E8C8C8] text-xs font-medium hover:bg-[#FAF9F6] cursor-pointer"
           >
             Thử lại
           </button>
         </div>
       )}
 
-      {/* Campaign Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* Operations Table */}
+      <div className="bg-white rounded-xl border border-[#E5E7E2] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-                <th className="py-3.5 px-4">Chiến dịch</th>
-                <th className="py-3.5 px-4">Tiến độ quỹ</th>
-                <th className="py-3.5 px-4">TNV</th>
-                <th className="py-3.5 px-4">Thời gian</th>
-                <th className="py-3.5 px-4">Trạng thái</th>
-                <th className="py-3.5 px-4 text-right">Thao tác</th>
+              <tr className="bg-[#FAF9F6] border-b border-[#E5E7E2] text-xs font-medium text-[#606B65]">
+                <th className="py-3 px-4">Chiến dịch</th>
+                <th className="py-3 px-4">Tiến độ quỹ</th>
+                <th className="py-3 px-4">Tình nguyện viên</th>
+                <th className="py-3 px-4">Thời gian</th>
+                <th className="py-3 px-4">Trạng thái</th>
+                <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E5E7E2]">
               {loading && campaigns.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500 text-sm">
+                  <td colSpan={6} className="py-12 text-center text-[#606B65] text-sm">
                     <span className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin text-primary-600" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#174A3A]" />
                       Đang tải danh sách chiến dịch...
                     </span>
                   </td>
                 </tr>
               ) : campaigns.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500 text-sm">
+                  <td colSpan={6} className="py-12 text-center text-[#606B65] text-sm">
                     <div className="flex flex-col items-center gap-2">
-                      <SearchX className="w-6 h-6 text-slate-400" />
+                      <SearchX className="w-5 h-5 text-[#606B65]" />
                       <span>Không tìm thấy chiến dịch phù hợp với điều kiện lọc hiện tại.</span>
                     </div>
                   </td>
@@ -400,27 +375,27 @@ export const CampaignManagementForm: React.FC = () => {
                   const pct = c.progressPercent ?? calcPercent(c.collectedAmount, c.targetAmount);
                   const isOpen = c.status === 'OPEN';
                   return (
-                    <tr key={c.campaignId} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={c.campaignId} className="hover:bg-[#FAF9F6] transition-colors">
                       <td className="py-3.5 px-4 max-w-xs">
-                        <p className="font-semibold text-slate-900 line-clamp-1">{c.campaignName}</p>
-                        <p className="text-xs text-slate-500">
-                          {c.campaignId} • {c.category} • {c.location}
+                        <p className="font-medium text-[#202722] line-clamp-1">{c.campaignName}</p>
+                        <p className="text-xs text-[#606B65] mt-0.5">
+                          {c.campaignId} · {c.category} · {c.location}
                         </p>
                       </td>
                       <td className="py-3.5 px-4 tabular-nums">
-                        <p className="text-xs font-bold text-primary-900">
+                        <p className="text-xs font-semibold text-[#174A3A]">
                           {formatVND(c.collectedAmount)} ({pct}%)
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-[#606B65]">
                           Mục tiêu: {formatVND(c.targetAmount)}
                         </p>
                       </td>
-                      <td className="py-3.5 px-4 text-xs font-semibold text-slate-700 tabular-nums">
+                      <td className="py-3.5 px-4 text-xs font-medium text-[#202722] tabular-nums">
                         {c.approvedVolunteers}/{c.maxVolunteers}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-xs text-[#606B65] whitespace-nowrap tabular-nums">
                         <p>{formatDate(c.startDate)}</p>
-                        <p className="text-[11px] text-slate-500">đến {formatDate(c.endDate)}</p>
+                        <p>đến {formatDate(c.endDate)}</p>
                       </td>
                       <td className="py-3.5 px-4">
                         <StatusBadge status={c.status} />
@@ -429,7 +404,7 @@ export const CampaignManagementForm: React.FC = () => {
                         <Link
                           to={`/campaigns/${c.campaignId}`}
                           title="Xem chi tiết chiến dịch"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#202722] transition-colors"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           Xem
@@ -439,7 +414,7 @@ export const CampaignManagementForm: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setEditorTarget(c)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-primary-50 hover:text-primary-700 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-white hover:bg-[#EDF4F1] hover:text-[#174A3A] text-xs font-medium text-[#202722] transition-colors cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                               Sửa
@@ -450,7 +425,7 @@ export const CampaignManagementForm: React.FC = () => {
                                 setCloseTarget(c);
                                 setCloseStatusChoice('CLOSED');
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-semibold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E8C8C8] bg-[#FBF1F1] text-[#A62C2B] hover:bg-[#F5E0E0] text-xs font-medium transition-colors cursor-pointer"
                             >
                               <Ban className="w-3.5 h-3.5" />
                               Kết thúc
@@ -458,8 +433,8 @@ export const CampaignManagementForm: React.FC = () => {
                           </>
                         ) : (
                           <span
-                            title="Chiến dịch đã kết thúc chỉ được xem, không được cập nhật hoặc mở lại"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-xs font-medium"
+                            title="Chiến dịch đã kết thúc chỉ được xem"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#F3F2EC] text-[#606B65] text-xs font-medium"
                           >
                             <Lock className="w-3.5 h-3.5" />
                             Chỉ xem
@@ -484,19 +459,19 @@ export const CampaignManagementForm: React.FC = () => {
         />
       )}
 
-      {/* Confirm Close Campaign Modal (UC 2.16 Alt 3.16.2.2.6 & 3.16.2.2.7) */}
+      {/* Confirm Close Campaign Modal */}
       {closeTarget && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#202722]/45 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="close-campaign-title"
         >
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 bg-red-50/70 border-b border-red-100 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-red-700">
-                <AlertTriangle className="w-5 h-5" />
-                <h2 id="close-campaign-title" className="font-heading text-base font-bold">
+          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-[#E5E7E2] overflow-hidden">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[#A62C2B]">
+                <AlertTriangle className="w-4 h-4" />
+                <h2 id="close-campaign-title" className="font-editorial text-lg font-semibold text-[#202722]">
                   Xác nhận kết thúc chiến dịch
                 </h2>
               </div>
@@ -505,78 +480,71 @@ export const CampaignManagementForm: React.FC = () => {
                 onClick={() => setCloseTarget(null)}
                 disabled={closing}
                 aria-label="Hủy"
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="p-1.5 rounded-md text-[#606B65] hover:bg-[#ECEEE9] hover:text-[#202722] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-sm text-slate-700">
+            <div className="p-6 space-y-4 text-sm text-[#202722]">
               <p>
                 Bạn chuẩn bị kết thúc chiến dịch{' '}
-                <strong className="text-slate-900">{closeTarget.campaignName}</strong> (
-                <code>{closeTarget.campaignId}</code>).
+                <strong>{closeTarget.campaignName}</strong> ({closeTarget.campaignId}).
               </p>
 
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-                Sau khi kết thúc, hệ thống sẽ <strong>tắt toàn bộ kênh tiếp nhận</strong> (quyên góp,
-                đăng ký tình nguyện viên, hồ sơ hỗ trợ). Chiến dịch đã kết thúc <strong>chỉ được xem</strong>{' '}
-                và không thể cập nhật hay mở lại.
+              <div className="p-3.5 rounded-lg bg-[#FBF5EC] border border-[#E8D5BA] text-xs text-[#9A5B13] leading-relaxed">
+                Sau khi kết thúc, toàn bộ kênh tiếp nhận quyên góp, đăng ký tình nguyện viên và hồ sơ hỗ trợ của chiến dịch sẽ đóng lại. Chiến dịch chỉ có thể xem và không thể mở lại.
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-700">Chọn trạng thái kết thúc:</p>
-                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                <p className="text-xs font-medium text-[#202722]">Chọn trạng thái kết thúc:</p>
+                <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#E5E7E2] hover:bg-[#FAF9F6] cursor-pointer">
                   <input
                     type="radio"
                     name="closeStatusChoice"
                     value="CLOSED"
                     checked={closeStatusChoice === 'CLOSED'}
                     onChange={() => setCloseStatusChoice('CLOSED')}
-                    className="mt-0.5 text-primary-600"
+                    className="mt-0.5 accent-[#174A3A]"
                   />
                   <span className="text-xs">
-                    <strong className="block text-slate-900">Đóng chiến dịch (CLOSED)</strong>
-                    Dừng triển khai hoặc kết thúc theo thời hạn quản trị.
+                    <strong className="block text-[#202722]">Đóng chiến dịch</strong>
+                    <span className="text-[#606B65]">Dừng triển khai hoặc kết thúc theo thời hạn quản trị.</span>
                   </span>
                 </label>
-                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#E5E7E2] hover:bg-[#FAF9F6] cursor-pointer">
                   <input
                     type="radio"
                     name="closeStatusChoice"
                     value="COMPLETED"
                     checked={closeStatusChoice === 'COMPLETED'}
                     onChange={() => setCloseStatusChoice('COMPLETED')}
-                    className="mt-0.5 text-primary-600"
+                    className="mt-0.5 accent-[#174A3A]"
                   />
                   <span className="text-xs">
-                    <strong className="block text-slate-900">Hoàn thành mục tiêu (COMPLETED)</strong>
-                    Đánh dấu chiến dịch đã hoàn tất mục tiêu gây quỹ &amp; giải ngân.
+                    <strong className="block text-[#202722]">Hoàn thành mục tiêu</strong>
+                    <span className="text-[#606B65]">Đánh dấu chiến dịch đã hoàn tất mục tiêu gây quỹ và giải ngân.</span>
                   </span>
                 </label>
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-t border-[#E5E7E2] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCloseTarget(null)}
                 disabled={closing}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[#E5E7E2] bg-white text-xs font-medium text-[#202722] hover:bg-[#F3F2EC] transition-colors cursor-pointer"
               >
-                Hủy thao tác
+                Hủy
               </button>
               <button
                 type="button"
-                onClick={handleConfirmClose}
+                onClick={() => void handleConfirmClose()}
                 disabled={closing}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#A62C2B] hover:bg-[#8C2322] disabled:opacity-60 text-white text-xs font-medium transition-colors cursor-pointer"
               >
-                {closing ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Ban className="w-3.5 h-3.5" />
-                )}
+                {closing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Ban className="w-3.5 h-3.5" />}
                 Xác nhận kết thúc
               </button>
             </div>
