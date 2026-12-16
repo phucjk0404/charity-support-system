@@ -44,67 +44,58 @@ Các thành viên khi kéo `main` mới nhất sẽ có sẵn toàn bộ các c�
 | Trạng thái | Danh sách UC | Nhánh |
 | :--- | :--- | :--- |
 | **Đã hoàn thiện & merge `main`** *(5 UC)* | `2.7`, `2.8`, `2.9`, `2.15`, `2.19` | `main` |
-| **Đã hoàn thiện trên nhánh feature (chờ merge)** *(4 UC)* | `2.4`, `2.16` (`feat/campaign`) • `2.17`, `2.20` (`feat/finance`) | `feat/campaign`, `feat/finance` |
-| **Cần hoàn thiện tiếp** *(11 UC)* | Mảng 1: `2.1` (FE/BE hoàn chỉnh 1 phần), `2.2`, `2.3` • Mảng 2: `2.13` • Mảng 3: `2.5`, `2.6`, `2.18` • Mảng 5: `2.10`, `2.11`, `2.12`, `2.14` | Nhánh riêng từng mảng |
+| **Đã hoàn thiện trên nhánh feature (chờ PR merge `main`)** *(15 UC)* | `2.1`, `2.2`, `2.3` (`feat/auth`) • `2.4`, `2.16` (`feat/campaign`) • `2.13` (`feat/user-management`) • `2.5`, `2.6`, `2.18` (`feat/donation`) • `2.10`, `2.11`, `2.12`, `2.14` (`feat/support`) • `2.17`, `2.20` (`feat/finance`) | `feat/auth`, `feat/campaign`, `feat/user-management`, `feat/donation`, `feat/support`, `feat/finance` |
+| **Cần hoàn thiện tiếp** *(0 UC)* | Toàn bộ 20/20 Use Cases đã triển khai đầy đủ Backend + Frontend + Integration Test (chờ mở PR & Squash Merge vào `main`) | — |
 
 ---
 
-## 3. Checklist chi tiết cho 11 Use Cases còn lại
+## 3. Checklist chi tiết cho các Use Cases đã triển khai theo mảng
 
-### Mảng 1 — Xác thực & Bảo mật (`feat/auth`: UC 2.1, 2.2, 2.3)
-- [ ] **UC 2.1 (Đăng nhập)**: Backend & `SignInForm` đã có JWT thật, OTP 2FA, timeout 30p, khóa 15p sau 5 lần sai, signout. Chỉ cần bổ sung kiểm thử trường hợp tự khóa sau 5 lần sai và giữ ổn định luồng hiện có.
-- [ ] **UC 2.2 (Đăng ký tài khoản)**:
-  - Backend (`SignUpController`): kiểm tra mật khẩu tối thiểu **8 ký tự gồm cả chữ và số**; chặn trùng `username` & `email` (`409 Conflict`); chặn tự đăng ký vai trò `ADMIN`/`ACCOUNTANT`; tự tạo hồ sơ `Volunteer` hoặc `Beneficiary` tương ứng khi chọn vai trò đó.
-  - Frontend (`SignUpForm.tsx`): nối `authApi.signUp(...)`, hiển thị lỗi cụ thể từ server (trùng username/email, mật khẩu yếu), giữ fallback Demo khi Backend tắt.
-- [ ] **UC 2.3 (Quên mật khẩu)**:
-  - Backend (`SignInController`): bổ sung `POST /api/auth/forgot-password` (xác minh tài khoản/email tồn tại & không bị khóa, sinh mã OTP/token có hạn 10 phút, gửi qua `NotificationSystem` / Mailpit) và `POST /api/auth/reset-password` (kiểm tra mã hợp lệ + chưa hết hạn, băm mật khẩu mới bằng BCrypt, reset `failedLoginAttempts = 0`, hủy các `SignInSession` cũ).
-  - Frontend (`ForgotPasswordForm.tsx` + `auth.api.ts`): nối luồng 2 bước (nhập email/username nhận mã -> nhập mã + mật khẩu mới).
-- [ ] **Test**: Viết `AuthIntegrationTest` (đăng ký, trùng email, khóa sau 5 lần sai, quên mật khẩu + đặt lại mật khẩu thành công và đăng nhập bằng mật khẩu mới).
+### Mảng 1 — Xác thực & Bảo mật (`feat/auth`: UC 2.1, 2.2, 2.3) — ĐÃ HOÀN THIỆN (`18/18` tests PASS)
+- [x] **UC 2.1 (Đăng nhập)**: Backend & `SignInForm` hoàn thiện JWT thật, OTP 2FA 2 bước (`POST /api/auth/verify-otp`), timeout 30p, khóa 15p sau 5 lần sai, signout.
+- [x] **UC 2.2 (Đăng ký tài khoản)**:
+  - Backend (`SignUpController`): kiểm tra mật khẩu tối thiểu **8 ký tự gồm cả chữ và số**; chặn trùng `username` & `email` (`409 Conflict`); chặn tự đăng ký vai trò `ADMIN`/`ACCOUNTANT`; tự tạo hồ sơ `Volunteer` hoặc `Beneficiary` tương ứng.
+  - Frontend (`SignUpForm.tsx`): nối `authApi.signUp(...)`, hiển thị lỗi cụ thể từ server, giữ fallback Demo khi Backend tắt.
+- [x] **UC 2.3 (Quên mật khẩu)**:
+  - Backend (`SignInController`): hoàn thiện `POST /api/auth/forgot-password/verify` và `POST /api/auth/forgot-password/reset` (xác minh tài khoản/email, cấp recovery token hạn 10 phút, băm mật khẩu mới bằng BCrypt, reset `failedLoginAttempts = 0`, hủy các `SignInSession` cũ, ghi `AuditLogger`).
+  - Frontend (`ForgotPasswordForm.tsx` + `auth.api.ts`): nối luồng 2 bước thật khớp AS03 `Use Case Design`.
+- [x] **Test**: `AuthUseCasesIntegrationTest` kiểm thử trọn luồng UC 2.1–2.3.
 
-### Mảng 2 — Quản lý người dùng (`feat/campaign`: còn UC 2.13)
+### Mảng 2 — Quản lý người dùng (`feat/user-management`: UC 2.13) — ĐÃ HOÀN THIỆN (`19/19` tests PASS)
 *(UC 2.4 & UC 2.16 đã hoàn thiện trên `feat/campaign` với 10/10 integration tests)*
-- [ ] **UC 2.13 (Quản lý người dùng)**:
-  - Backend (`UserManagementController` + Service/DTO):
-    - `GET /api/admin/users?keyword=&role=&status=`: tìm kiếm theo `username`/`fullName`/`email` và lọc theo `role` (`DONOR`, `VOLUNTEER`, `BENEFICIARY`, `ADMIN`, `ACCOUNTANT`) và `status` (`ACTIVE`, `LOCKED`).
-    - `GET /api/admin/users/{accountId}`: xem chi tiết hồ sơ tài khoản (kèm thông tin `Volunteer`/`Beneficiary` nếu có).
-    - `PUT /api/admin/users/{accountId}`: cập nhật `fullName`, `email`, `phoneNumber`, `role` — kiểm tra **không trùng email** với tài khoản khác, kiểm tra **`version` (Optimistic Locking `@Version`)** chống ghi đè đồng thời, ghi `AuditLogger`.
-    - `POST /api/admin/users/{accountId}/toggle-lock`: khi khóa tài khoản (`LOCKED`) **bắt buộc có lý do**, không cho Admin tự khóa chính mình, vô hiệu hóa các `SignInSession` đang hoạt động của tài khoản bị khóa.
-  - Frontend (`api/admin.api.ts`, `UserManagementForm.tsx`, `UserEditForm.tsx`): nối danh sách/lọc/chi tiết/cập nhật/khóa-mở khóa vào API thật (dual-mode fallback khi offline).
-- [ ] **Test**: Bổ sung test UC 2.13 (tìm kiếm/lọc, lỗi trùng email, xung đột `@Version` trả `409 Conflict`, khóa/mở khóa và kiểm tra JWT bị từ chối ngay khi tài khoản bị khóa).
+- [x] **UC 2.13 (Quản lý người dùng)**:
+  - Backend (`UserManagementController` + `UserDB`): `GET /api/admin/users?keyword=&role=&status=`, `GET /api/admin/users/{accountId}` (kèm hồ sơ `Volunteer`/`Beneficiary`), `PUT /api/admin/users/{accountId}` (chống trùng email `409`, kiểm tra khóa lạc quan `@Version` `409`, ghi `AuditLogger`), `POST /api/admin/users/{accountId}/toggle-lock` (bắt buộc lý do, chặn tự khóa, thu hồi toàn bộ `SignInSession`).
+  - Frontend (`api/admin.api.ts`, `UserManagementForm.tsx`, `UserEditForm.tsx`): nối API thật (dual-mode fallback khi offline) + modal xem chi tiết hồ sơ.
+- [x] **Test**: `UserManagementIntegrationTest` (RBAC 403, tìm kiếm/lọc, trùng email `409`, `@Version` `409`, khóa vô hiệu hóa JWT ngay lập tức `401`).
 
-### Mảng 3 — Quyên góp & Thanh toán trực tuyến (`feat/donation`: UC 2.5, 2.6, 2.18)
+### Mảng 3 — Quyên góp & Thanh toán trực tuyến (`feat/donation`: UC 2.5, 2.6, 2.18) — ĐÃ HOÀN THIỆN (`17/17` tests PASS)
 *(Nền tảng HMAC-SHA256 trong `PaymentSystem` và `RetryJob` cho `PENDING_RETRY` đã có sẵn trên `main`)*
-- [ ] **UC 2.5 (Thực hiện quyên góp)**:
-  - Backend (`DonationController`): bổ sung `GET /api/donations/campaigns/open` (hoặc tái dùng `/api/campaigns?status=OPEN`) chỉ trả chiến dịch `OPEN` và `acceptingDonations == true`; kiểm tra `amount > 0` nếu có nhập số tiền dự kiến; trả về `donationId`, `transactionId`, `qrPayload`, và *trong profile dev/h2* trả thêm `demoSignature` hoặc endpoint giả lập cổng thanh toán để Frontend test luồng callback có chữ ký HMAC-SHA256 hợp lệ.
-  - Frontend (`api/donation.api.ts`, `DonationForm.tsx`): nối API thật tạo phiên quyên góp.
-- [ ] **UC 2.18 (Thanh toán trực tuyến)**:
-  - Backend (`DonationController` + `PaymentSystem`): giữ chặt xác thực HMAC-SHA256, xử lý đủ 3 trạng thái phản hồi (`SUCCESS`, `FAILED`, `PENDING_RETRY`), đảm bảo **Idempotency** (callback lặp lại cho giao dịch `SUCCESS` không cộng trùng `Campaign.collectedAmount`), bảo vệ cập nhật `collectedAmount` bằng **khóa lạc quan `@Version`** trong cùng giao dịch `@Transactional` (ACID).
-  - Frontend (`DonationPaymentForm.tsx`, `PaymentQrCode.tsx`): hiển thị QR từ `qrPayload` backend trả về, gọi callback với chữ ký hợp lệ khi mô phỏng kết quả thanh toán, hiển thị rõ trạng thái `SUCCESS` / `FAILED` / `PENDING_RETRY`.
-- [ ] **UC 2.6 (Xem lịch sử quyên góp)**:
-  - Backend (`DonationController`): trả DTO kèm `campaignName`, `paymentStatus`, `transactionId`; bổ sung `GET /api/donations/{donationId}` (kiểm tra đúng chủ sở hữu `donorAccountId == auth.getName()` hoặc `ADMIN`/`ACCOUNTANT`).
-  - Frontend (`DonationHistoryForm.tsx`, `DonationDetailForm.tsx`): nối API thật cho danh sách & chi tiết biên lai quyên góp.
-- [ ] **Test**: Viết `DonationAndPaymentIntegrationTest` (khởi tạo QR, webhook sai chữ ký `400`, webhook đúng chữ ký cộng `collectedAmount`, gọi lại webhook lần 2 đảm bảo idempotent không cộng đôi, `PENDING_RETRY` không cộng tiền, quyền xem chi tiết chỉ cho chủ khoản quyên góp).
+- [x] **UC 2.5 (Thực hiện quyên góp)**:
+  - Backend (`DonationController`): bổ sung `GET /api/donations/campaigns/open`, `POST /api/donations` hỗ trợ `Idempotency-Key`, trả về `donationId`, `transactionId`, `qrPayload`, `campaignName`.
+  - Frontend (`api/donation.api.ts`, `DonationForm.tsx`): nối API thật tạo phiên quyên góp kèm `Idempotency-Key`.
+- [x] **UC 2.18 (Thanh toán trực tuyến)**:
+  - Backend (`DonationController` + `PaymentSystem`): giữ chặt xác thực HMAC-SHA256 trên `POST /api/payments/webhook/callback`, bổ sung `POST /api/payments/demo-gateway/simulate` (ký HMAC phía server cho môi trường dev/demo) & `GET /api/donations/by-transaction/{transactionId}`, đảm bảo Idempotency và `@Version` ACID.
+  - Frontend (`DonationPaymentForm.tsx`, `PaymentQrCode.tsx`): hiển thị QR từ `qrPayload` backend trả về, gọi đối soát mô phỏng đủ 3 trạng thái `SUCCESS` / `FAILED` / `PENDING_RETRY`.
+- [x] **UC 2.6 (Xem lịch sử quyên góp)**:
+  - Backend (`DonationController`): trả `DonationDetailDTO` kèm `campaignName`, `paymentStatus`, `transactionId`; bổ sung `GET /api/donations/{donationId}` kiểm tra chủ sở hữu hoặc `ADMIN`/`ACCOUNTANT` (`403`).
+  - Frontend (`DonationHistoryForm.tsx`, `DonationDetailForm.tsx`): nối API thật cho danh sách (mặc định đã xác nhận, hỗ trợ lọc chờ đối soát) & chi tiết chứng từ.
+- [x] **Test**: `DonationAndPaymentIntegrationTest`.
 
-### Mảng 5 — Người thụ hưởng & Duyệt hồ sơ hỗ trợ (`feat/support-finance`: UC 2.10, 2.11, 2.12, 2.14)
+### Mảng 5 — Người thụ hưởng & Duyệt hồ sơ hỗ trợ (`feat/support`: UC 2.10, 2.11, 2.12, 2.14) — ĐÃ HOÀN THIỆN (`17/17` tests PASS)
 *(UC 2.17 & UC 2.20 đã hoàn thiện trên `feat/finance` với 9/9 integration tests)*
-- [ ] **UC 2.10 (Đăng ký nhận hỗ trợ)**:
-  - Backend (`RegisterSupportController` + `SupportDB`):
-    - `GET /api/support/campaigns/open`: liệt kê chiến dịch `OPEN` và `acceptingSupportRequests == true`.
-    - `POST /api/support/requests`: kiểm tra chiến dịch đang mở nhận hỗ trợ, **chặn nộp trùng** hồ sơ `PENDING`/`APPROVED` cùng chiến dịch, kiểm tra `requestedAmount > 0` và `circumstanceDetail` không trống, kiểm tra/đồng bộ hồ sơ `Beneficiary`.
-  - Frontend (`api/support.api.ts`, `SupportRequestForm.tsx`): tải danh sách chiến dịch mở hỗ trợ từ API thật và gửi hồ sơ.
-- [ ] **UC 2.11 (Xem danh sách đăng ký nhận hỗ trợ)**:
-  - Backend (`ListSupportRequestsController`): trả DTO kèm `campaignName`, `status`, `requestedAmount`, `rejectionReason`; bổ sung `GET /api/support/requests/{requestId}` (kiểm tra quyền chủ hồ sơ hoặc `ADMIN`).
-  - Frontend (`SupportRequestListForm.tsx`): nối API thật + modal/panel xem chi tiết hồ sơ và lý do từ chối (nếu có).
-- [ ] **UC 2.12 (Xem lịch sử nhận hỗ trợ)**:
-  - Backend (`SupportHistoryController`): trả danh sách chứng từ `SupportReceipt` kèm `campaignName`, `receivedAmount`, `receivedAt`, `deliveryNote`; bổ sung `GET /api/support/history/{receiptId}` kiểm tra quyền sở hữu.
-  - Frontend (`SupportHistoryForm.tsx`): nối API thật + xem chi tiết chứng từ nhận hỗ trợ.
-- [ ] **UC 2.14 (Duyệt hồ sơ người thụ hưởng)**:
-  - Backend (`ReviewSupportController`):
-    - `GET /api/admin/support-requests?status=`: hỗ trợ lọc theo trạng thái (`PENDING`/`APPROVED`/`REJECTED`/`ALL`), trả DTO kèm thông tin `Beneficiary` (họ tên, địa chỉ, hoàn cảnh) và `campaignName`.
-    - `GET /api/admin/support-requests/{requestId}`: xem chi tiết hồ sơ để thẩm định.
-    - `POST /api/admin/support-requests/{requestId}/review`: chỉ duyệt hồ sơ đang `PENDING`; khi `REJECTED` **bắt buộc có `rejectionReason`**; khi `APPROVED` kiểm tra hạn mức/ngân sách, tạo `SupportReceipt` trong cùng `@Transactional` (bảo vệ bằng `@Version`), ghi `AuditLogger` và gọi **`notificationQueue.enqueueReviewResult(...)`** (UC 2.19).
-  - Frontend (`SupportReviewForm.tsx` — *tên lớp biên `ReviewSupportForm` trong Use Case Design*): nối API thật lọc trạng thái, xem chi tiết, duyệt/từ chối có lý do.
-- [ ] **Test**: Viết `SupportWorkflowIntegrationTest` (chặn nộp trùng, lọc danh sách, duyệt tạo `SupportReceipt` + sinh `Notification` UC 2.19, từ chối thiếu lý do trả `400`, duyệt lại hồ sơ đã xử lý bị chặn).
+- [x] **UC 2.10 (Đăng ký nhận hỗ trợ)**:
+  - Backend (`RegisterSupportController` + `SupportDB`): bổ sung `GET /api/support/campaigns/open`, chặn nộp trùng hồ sơ `PENDING`/`APPROVED` (`409`), kiểm tra tệp minh chứng và mức đề nghị, đồng bộ hồ sơ `Beneficiary`, ghi `AuditLogger`.
+  - Frontend (`api/support.api.ts`, `SupportRequestForm.tsx`): tải chiến dịch mở hỗ trợ từ API thật và nộp hồ sơ.
+- [x] **UC 2.11 (Xem danh sách đăng ký nhận hỗ trợ)**:
+  - Backend (`ListSupportRequestsController`): trả DTO kèm `campaignName`, `reviewStatus`, `requestedAmount`, `rejectionReason`; bổ sung `GET /api/support/requests/{requestId}` kiểm tra quyền chủ hồ sơ/`ADMIN`.
+  - Frontend (`SupportRequestListForm.tsx`): nối API thật + modal chi tiết hồ sơ và lý do từ chối.
+- [x] **UC 2.12 (Xem lịch sử nhận hỗ trợ)**:
+  - Backend (`SupportHistoryController`): trả danh sách `SupportReceipt` đã duyệt kèm `campaignName`, `supportAmount`, `receivedAt`, `supportNote`; bổ sung `GET /api/support/history/{receiptId}` kiểm tra quyền sở hữu.
+  - Frontend (`SupportHistoryForm.tsx`): nối API thật + modal chi tiết chứng từ giải ngân.
+- [x] **UC 2.14 (Duyệt hồ sơ người thụ hưởng)**:
+  - Backend (`ReviewSupportController`): bổ sung `GET /api/admin/support-requests?status=` và `GET /api/admin/support-requests/{requestId}` trả DTO kèm hồ sơ `Beneficiary` + `campaignName`; `POST /api/admin/support-requests/{requestId}/review` kiểm tra `@Version` (`409`), ngân sách chiến dịch (`400`), bắt buộc lý do khi từ chối (`400`), tạo `SupportReceipt` trong cùng `@Transactional`, ghi `AuditLogger` và kích hoạt thông báo bất đồng bộ UC 2.19.
+  - Frontend (`SupportReviewForm.tsx`): nối API thật lọc theo trạng thái, duyệt/từ chối có lý do.
+- [x] **Test**: `SupportWorkflowIntegrationTest`.
 
 ---
 
