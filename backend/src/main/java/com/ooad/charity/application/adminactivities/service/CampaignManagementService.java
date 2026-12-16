@@ -1,21 +1,26 @@
 package com.ooad.charity.application.adminactivities.service;
 
+import com.ooad.charity.application.adminactivities.dto.AdminCampaignDetailDTO;
+import com.ooad.charity.application.adminactivities.dto.AdminCampaignSummaryDTO;
 import com.ooad.charity.application.adminactivities.dto.CloseCampaignRequest;
 import com.ooad.charity.application.adminactivities.dto.CreateCampaignRequest;
 import com.ooad.charity.application.adminactivities.dto.UpdateCampaignRequest;
-import com.ooad.charity.application.useractivities.dto.CampaignDetailDTO;
-import com.ooad.charity.application.useractivities.dto.CampaignSummaryDTO;
-import com.ooad.charity.application.useractivities.service.CampaignLookupService;
-import com.ooad.charity.common.AuditLogger;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.Campaign;
+import com.ooad.charity.domain.campaign.Donation;
+import com.ooad.charity.domain.finance.Expense;
+import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.persistence.CampaignDB;
+import com.ooad.charity.persistence.FinanceDB;
+import com.ooad.charity.persistence.UserDB;
+import com.ooad.charity.security.AuditLogger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
@@ -35,17 +40,115 @@ public class CampaignManagementService {
     private static final String STATUS_COMPLETED = "COMPLETED";
 
     private final CampaignDB campaignDB;
-    private final CampaignLookupService campaignLookupService;
+    private final FinanceDB financeDB;
+    private final UserDB userDB;
     private final AuditLogger auditLogger;
 
     @Transactional(readOnly = true)
-    public List<CampaignSummaryDTO> listCampaigns(String keyword, String category, String status) {
-        return campaignLookupService.searchCampaigns(keyword, category, status);
+    public List<AdminCampaignSummaryDTO> listCampaigns(String keyword, String category, String status) {
+        return campaignDB.searchCampaigns(keyword, category, status).stream()
+                .map(this::toSummaryDTO)
+                .toList();
     }
 
     @Transactional(readOnly = true)
-    public CampaignDetailDTO getCampaignDetail(String campaignId) {
-        return campaignLookupService.getCampaignDetail(campaignId);
+    public AdminCampaignDetailDTO getCampaignDetail(String campaignId) {
+        Campaign c = campaignDB.getCampaignById(campaignId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy chiến dịch."));
+
+        List<Donation> confirmedDonations = campaignDB.getConfirmedDonationsByCampaign(campaignId);
+        List<Expense> expenses = financeDB.getExpensesByCampaign(campaignId);
+        BigDecimal totalSpent = expenses.stream()
+                .map(e -> e.getAmount() != null ? e.getAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        List<AdminCampaignDetailDTO.PublicDonationItemDTO> donationDTOs = confirmedDonations.stream()
+                .map(d -> AdminCampaignDetailDTO.PublicDonationItemDTO.builder()
+                        .donationId(d.getDonationId())
+                        .donorName(userDB.getAccountById(d.getDonorAccountId())
+                                .map(Account::getFullName)
+                                .orElse("Nhà hảo tâm"))
+                        .amount(d.getAmount())
+                        .message(d.getMessage())
+                        .donatedAt(d.getDonatedAt())
+                        .build())
+                .toList();
+
+        List<AdminCampaignDetailDTO.PublicExpenseItemDTO> expenseDTOs = expenses.stream()
+                .map(e -> AdminCampaignDetailDTO.PublicExpenseItemDTO.builder()
+                        .expenseId(e.getExpenseId())
+                        .amount(e.getAmount())
+                        .purpose(e.getPurpose())
+                        .recordedAt(e.getRecordedAt())
+                        .recordedBy(userDB.getAccountById(e.getRecordedBy())
+                                .map(Account::getFullName)
+                                .orElse(e.getRecordedBy()))
+                        .build())
+                .toList();
+
+        return AdminCampaignDetailDTO.builder()
+                .campaignId(c.getCampaignId())
+                .campaignName(c.getCampaignName())
+                .category(c.getCategory())
+                .description(c.getDescription())
+                .location(c.getLocation())
+                .targetBeneficiaryGroup(c.getTargetBeneficiaryGroup())
+                .targetAmount(c.getTargetAmount())
+                .collectedAmount(c.getCollectedAmount())
+                .startDate(c.getStartDate())
+                .endDate(c.getEndDate())
+                .status(c.getStatus())
+                .acceptingDonations(c.isAcceptingDonations())
+                .maxVolunteers(c.getMaxVolunteers())
+                .approvedVolunteers(c.getApprovedVolunteers())
+                .acceptingVolunteers(c.isAcceptingVolunteers())
+                .acceptingSupportRequests(c.isAcceptingSupportRequests())
+                .version(c.getVersion())
+                .progressPercent(calcProgressPercent(c.getCollectedAmount(), c.getTargetAmount()))
+                .remainingVolunteerSlots(Math.max(0, c.getMaxVolunteers() - c.getApprovedVolunteers()))
+                .totalSpent(totalSpent)
+                .confirmedDonationCount(confirmedDonations.size())
+                .donations(donationDTOs)
+                .expenses(expenseDTOs)
+                .build();
+    }
+
+    private AdminCampaignSummaryDTO toSummaryDTO(Campaign c) {
+        BigDecimal totalSpent = financeDB.sumExpensesByCampaign(c.getCampaignId());
+        long confirmedDonations = campaignDB.countConfirmedDonationsByCampaign(c.getCampaignId());
+        return AdminCampaignSummaryDTO.builder()
+                .campaignId(c.getCampaignId())
+                .campaignName(c.getCampaignName())
+                .category(c.getCategory())
+                .description(c.getDescription())
+                .location(c.getLocation())
+                .targetBeneficiaryGroup(c.getTargetBeneficiaryGroup())
+                .targetAmount(c.getTargetAmount())
+                .collectedAmount(c.getCollectedAmount())
+                .startDate(c.getStartDate())
+                .endDate(c.getEndDate())
+                .status(c.getStatus())
+                .acceptingDonations(c.isAcceptingDonations())
+                .maxVolunteers(c.getMaxVolunteers())
+                .approvedVolunteers(c.getApprovedVolunteers())
+                .acceptingVolunteers(c.isAcceptingVolunteers())
+                .acceptingSupportRequests(c.isAcceptingSupportRequests())
+                .version(c.getVersion())
+                .progressPercent(calcProgressPercent(c.getCollectedAmount(), c.getTargetAmount()))
+                .remainingVolunteerSlots(Math.max(0, c.getMaxVolunteers() - c.getApprovedVolunteers()))
+                .totalSpent(totalSpent)
+                .confirmedDonationCount(confirmedDonations)
+                .build();
+    }
+
+    private static int calcProgressPercent(BigDecimal collected, BigDecimal target) {
+        if (collected == null || target == null || target.compareTo(BigDecimal.ZERO) <= 0) {
+            return 0;
+        }
+        int pct = collected.multiply(BigDecimal.valueOf(100))
+                .divide(target, 0, RoundingMode.HALF_UP)
+                .intValue();
+        return Math.max(0, Math.min(100, pct));
     }
 
     @Transactional

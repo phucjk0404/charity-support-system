@@ -7,7 +7,6 @@ import com.ooad.charity.domain.campaign.Donation;
 import com.ooad.charity.domain.campaign.PaymentTransaction;
 import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.external.interfaces.IPaymentSystem;
-import com.ooad.charity.external.payment.PaymentSystem;
 import com.ooad.charity.persistence.CampaignDB;
 import com.ooad.charity.persistence.UserDB;
 import com.ooad.charity.security.AuditLogger;
@@ -20,7 +19,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -55,14 +53,10 @@ public class DonationController {
     private final CampaignDB campaignDB;
     private final UserDB userDB;
     private final IPaymentSystem paymentSystem;
-    private final PaymentSystem paymentSystemImpl;
     private final AuditLogger auditLogger;
     private final TransactionTemplate transactionTemplate;
 
     private final Map<String, Map<String, Object>> idempotencyStore = new ConcurrentHashMap<>();
-
-    @Value("${app.payment.demo-simulator-enabled:true}")
-    private boolean demoSimulatorEnabled;
 
     /**
      * UC 2.5: Danh sách chiến dịch đang mở tiếp nhận quyên góp (OPEN && acceptingDonations).
@@ -178,42 +172,6 @@ public class DonationController {
             }
         }
         throw lastConflict;
-    }
-
-    /**
-     * UC 2.18 (Môi trường dev/demo): Mô phỏng cổng thanh toán ký HMAC-SHA256 hợp lệ và gọi Webhook đối soát.
-     * Không bao giờ để lộ khóa bí mật HMAC ra Frontend.
-     */
-    @PostMapping("/payments/demo-gateway/simulate")
-    @PreAuthorize("hasAnyRole('DONOR','ADMIN')")
-    public ApiResponse<PaymentTransaction> simulateDemoGatewayCallback(
-            Authentication auth,
-            @Valid @RequestBody SimulateGatewayRequest req
-    ) {
-        if (!demoSimulatorEnabled) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "Cổng mô phỏng thanh toán đang tắt.");
-        }
-        Donation donation = campaignDB.findDonationByTransactionId(req.getTransactionId())
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch quyên góp."));
-        if (!hasRole(auth, "ADMIN") && !auth.getName().equals(donation.getDonorAccountId())) {
-            throw new BusinessException(HttpStatus.FORBIDDEN,
-                    "Bạn không có quyền đối soát giao dịch của người khác.");
-        }
-
-        BigDecimal effectiveAmount = req.getAmount() != null ? req.getAmount() : donation.getAmount();
-        if (effectiveAmount == null) {
-            effectiveAmount = BigDecimal.ZERO;
-        }
-        String signature = paymentSystemImpl.computeHmac(
-                paymentSystemImpl.buildCanonicalPayload(req.getTransactionId(), effectiveAmount)
-        );
-
-        PaymentCallbackRequest callbackReq = new PaymentCallbackRequest();
-        callbackReq.setTransactionId(req.getTransactionId());
-        callbackReq.setAmount(effectiveAmount);
-        callbackReq.setStatus(req.getStatus());
-        callbackReq.setSignature(signature);
-        return handlePaymentCallback(callbackReq);
     }
 
     private ApiResponse<PaymentTransaction> applyPaymentCallbackInTx(PaymentCallbackRequest req) {
@@ -381,14 +339,5 @@ public class DonationController {
         @NotBlank
         private String status; // SUCCESS, FAILED, PENDING_RETRY
         private String signature;
-    }
-
-    @Data
-    public static class SimulateGatewayRequest {
-        @NotBlank
-        private String transactionId;
-        private BigDecimal amount;
-        @NotBlank
-        private String status; // SUCCESS, FAILED, PENDING_RETRY
     }
 }

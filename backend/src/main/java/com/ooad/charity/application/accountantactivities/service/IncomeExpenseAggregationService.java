@@ -1,7 +1,7 @@
 package com.ooad.charity.application.accountantactivities.service;
 
 import com.ooad.charity.application.accountantactivities.dto.*;
-import com.ooad.charity.common.AuditLogger;
+import com.ooad.charity.security.AuditLogger;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.Campaign;
 import com.ooad.charity.domain.campaign.Donation;

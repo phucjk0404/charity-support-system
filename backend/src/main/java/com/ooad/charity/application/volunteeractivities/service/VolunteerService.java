@@ -1,6 +1,5 @@
 package com.ooad.charity.application.volunteeractivities.service;
 
-import com.ooad.charity.application.adminactivities.NotifyReviewResultController;
 import com.ooad.charity.application.volunteeractivities.dto.*;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.Campaign;
@@ -8,6 +7,7 @@ import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.domain.user.Volunteer;
 import com.ooad.charity.domain.volunteeractivity.VolunteerParticipation;
 import com.ooad.charity.domain.volunteeractivity.VolunteerRegistration;
+import com.ooad.charity.external.notification.NotificationQueue;
 import com.ooad.charity.persistence.CampaignDB;
 import com.ooad.charity.persistence.UserDB;
 import com.ooad.charity.persistence.VolunteerActivityDB;
@@ -33,7 +33,7 @@ public class VolunteerService {
     private final CampaignDB campaignDB;
     private final UserDB userDB;
     private final AuditLogger auditLogger;
-    private final NotifyReviewResultController notifyReviewResultController;
+    private final NotificationQueue notificationQueue;
 
     // ==================== UC 2.7: Đăng ký tham gia chiến dịch ====================
 
@@ -233,12 +233,7 @@ public class VolunteerService {
                 "campaignId=" + campaign.getCampaignId());
 
         // Đẩy thông báo bất đồng bộ sang NotificationWorkerProcess (UC 2.19)
-        notifyReviewResultController.notifyReviewResult(
-                saved.getVolunteerId(),
-                campaign.getCampaignName(),
-                true,
-                null
-        );
+        enqueueVolunteerReviewNotification(saved.getVolunteerId(), campaign.getCampaignName(), true, null);
 
         return toRegistrationDetailDTO(saved);
     }
@@ -274,12 +269,7 @@ public class VolunteerService {
                 "reason=" + saved.getRejectionReason());
 
         // Đẩy thông báo bất đồng bộ sang NotificationWorkerProcess (UC 2.19)
-        notifyReviewResultController.notifyReviewResult(
-                saved.getVolunteerId(),
-                campaignName,
-                false,
-                saved.getRejectionReason()
-        );
+        enqueueVolunteerReviewNotification(saved.getVolunteerId(), campaignName, false, saved.getRejectionReason());
 
         return toRegistrationDetailDTO(saved);
     }
@@ -332,5 +322,27 @@ public class VolunteerService {
                 .participationStatus(part.getParticipationStatus())
                 .note(reg.map(VolunteerRegistration::getNote).orElse(null))
                 .build();
+    }
+
+    private void enqueueVolunteerReviewNotification(
+            String recipientAccountId,
+            String campaignName,
+            boolean approved,
+            String rejectionReason
+    ) {
+        String title = approved
+                ? "Đơn đăng ký tình nguyện viên đã được chấp thuận"
+                : "Đơn đăng ký tình nguyện viên chưa được chấp thuận";
+        String content = approved
+                ? String.format(
+                        "Chúc mừng! Đơn đăng ký tham gia chiến dịch \"%s\" của bạn đã được Quản trị viên chấp thuận. Vui lòng kiểm tra mục Lịch sử tham gia để theo dõi lịch hoạt động.",
+                        campaignName
+                )
+                : String.format(
+                        "Đơn đăng ký tham gia chiến dịch \"%s\" của bạn chưa được chấp thuận. Lý do: %s.",
+                        campaignName,
+                        (rejectionReason == null || rejectionReason.isBlank()) ? "Không phù hợp yêu cầu" : rejectionReason
+                );
+        notificationQueue.enqueueReviewResult(recipientAccountId, title, content);
     }
 }

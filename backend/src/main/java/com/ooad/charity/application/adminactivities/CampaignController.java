@@ -1,11 +1,11 @@
 package com.ooad.charity.application.adminactivities;
 
+import com.ooad.charity.application.adminactivities.dto.AdminCampaignDetailDTO;
+import com.ooad.charity.application.adminactivities.dto.AdminCampaignSummaryDTO;
 import com.ooad.charity.application.adminactivities.dto.CloseCampaignRequest;
 import com.ooad.charity.application.adminactivities.dto.CreateCampaignRequest;
 import com.ooad.charity.application.adminactivities.dto.UpdateCampaignRequest;
 import com.ooad.charity.application.adminactivities.service.CampaignManagementService;
-import com.ooad.charity.application.useractivities.dto.CampaignDetailDTO;
-import com.ooad.charity.application.useractivities.dto.CampaignSummaryDTO;
 import com.ooad.charity.common.ApiResponse;
 import com.ooad.charity.domain.campaign.Campaign;
 import jakarta.validation.Valid;
@@ -30,7 +30,7 @@ public class CampaignController {
     private final CampaignManagementService campaignManagementService;
 
     @GetMapping
-    public ApiResponse<List<CampaignSummaryDTO>> listCampaigns(
+    public ApiResponse<List<AdminCampaignSummaryDTO>> listCampaigns(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String status
@@ -39,7 +39,7 @@ public class CampaignController {
     }
 
     @GetMapping("/{campaignId}")
-    public ApiResponse<CampaignDetailDTO> getCampaignDetail(@PathVariable String campaignId) {
+    public ApiResponse<AdminCampaignDetailDTO> getCampaignDetail(@PathVariable String campaignId) {
         return ApiResponse.ok(campaignManagementService.getCampaignDetail(campaignId));
     }
 

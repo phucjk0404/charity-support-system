@@ -1,7 +1,7 @@
 package com.ooad.charity.application.accountantactivities.service;
 
 import com.ooad.charity.application.accountantactivities.dto.*;
-import com.ooad.charity.common.AuditLogger;
+import com.ooad.charity.security.AuditLogger;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.Donation;
 import com.ooad.charity.domain.finance.Expense;
@@ -170,11 +170,35 @@ public class FinancialReportService {
         FinancialReport report = financeDB.getReportById(reportId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy báo cáo tài chính."));
         FinancialReportDetailDTO detail = getReportDetail(reportId);
+        List<ReportExportService.ExportDonationRow> donationRows = detail.getDonations().stream()
+                .map(d -> new ReportExportService.ExportDonationRow(
+                        d.getDonationId(),
+                        d.getCampaignId(),
+                        d.getCampaignName(),
+                        d.getDonorName(),
+                        d.getTransactionId(),
+                        d.getAmount(),
+                        d.getDonatedAt(),
+                        d.getMessage()
+                ))
+                .toList();
+        List<ReportExportService.ExportExpenseRow> expenseRows = detail.getExpenses().stream()
+                .map(e -> new ReportExportService.ExportExpenseRow(
+                        e.getExpenseId(),
+                        e.getCampaignId(),
+                        e.getCampaignName(),
+                        e.getPurpose(),
+                        e.getAmount(),
+                        e.getRecordedBy(),
+                        e.getRecordedByName(),
+                        e.getRecordedAt()
+                ))
+                .toList();
         return reportExportService.exportReportAsCsv(
                 report,
                 detail.getCreatedByName(),
-                detail.getDonations(),
-                detail.getExpenses()
+                donationRows,
+                expenseRows
         );
     }
 
