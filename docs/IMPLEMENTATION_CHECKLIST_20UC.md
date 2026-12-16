@@ -43,9 +43,8 @@ Các thành viên khi kéo `main` mới nhất sẽ có sẵn toàn bộ các c�
 
 | Trạng thái | Danh sách UC | Nhánh |
 | :--- | :--- | :--- |
-| **Đã hoàn thiện & merge `main`** *(5 UC)* | `2.7`, `2.8`, `2.9`, `2.15`, `2.19` | `main` |
-| **Đã hoàn thiện trên nhánh feature (chờ PR merge `main`)** *(15 UC)* | `2.1`, `2.2`, `2.3` (`feat/auth`) • `2.4`, `2.16` (`feat/campaign`) • `2.13` (`feat/user-management`) • `2.5`, `2.6`, `2.18` (`feat/donation`) • `2.10`, `2.11`, `2.12`, `2.14` (`feat/support`) • `2.17`, `2.20` (`feat/finance`) | `feat/auth`, `feat/campaign`, `feat/user-management`, `feat/donation`, `feat/support`, `feat/finance` |
-| **Cần hoàn thiện tiếp** *(0 UC)* | Toàn bộ 20/20 Use Cases đã triển khai đầy đủ Backend + Frontend + Integration Test (chờ mở PR & Squash Merge vào `main`) | — |
+| **Đã hoàn thiện & merge `main`** *(20/20 UC)* | `2.1`–`2.3` (`feat/auth`) • `2.4`, `2.16` (`feat/campaign`) • `2.5`, `2.6`, `2.18` (`feat/donation`) • `2.7`–`2.9`, `2.15`, `2.19` (`main`) • `2.10`–`2.12`, `2.14` (`feat/support`) • `2.13` (`feat/user-management`) • `2.17`, `2.20` (`feat/finance`) | **`main`** (`33/33` tests PASS, `npm run build` PASS) |
+| **Cần hoàn thiện tiếp** *(0 UC)* | Toàn bộ 20/20 Use Cases đã tích hợp, kiểm thử tích hợp tổng thể và đẩy lên `origin/main` | — |
 
 ---
 
