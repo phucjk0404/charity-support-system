@@ -149,7 +149,6 @@ export const CampaignDetailForm: React.FC = () => {
   const coverSrc = getCampaignImage(campaign.campaignId, campaign.category);
   const timeLeft = getDaysRemainingLabel(campaign.endDate, campaign.status);
   const isEnded = campaign.status !== 'OPEN';
-  const remainingSlots = Math.max(0, campaign.maxVolunteers - campaign.approvedVolunteers);
 
   return (
     <div className="space-y-6">
@@ -216,7 +215,6 @@ export const CampaignDetailForm: React.FC = () => {
                   <p className="text-[#202722] mt-1 tabular-nums flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-[#174A3A]" />
                     {campaign.approvedVolunteers} / {campaign.maxVolunteers} tình nguyện viên đã tham gia
-                    {campaign.acceptingVolunteers && remainingSlots > 0 ? ` (còn ${remainingSlots} vị trí)` : ''}
                   </p>
                 </div>
               </div>
