@@ -118,14 +118,6 @@ public class UserDB extends DB {
         return update(beneficiary);
     }
 
-    public Optional<Volunteer> getVolunteerById(String volunteerId) {
-        return retrieve(Volunteer.class, volunteerId);
-    }
-
-    public Optional<Beneficiary> getBeneficiaryById(String beneficiaryId) {
-        return retrieve(Beneficiary.class, beneficiaryId);
-    }
-
     /** Bảo đảm bản ghi mở rộng Volunteer tồn tại trước khi tham chiếu khóa ngoại (fk_vreg_volunteer). */
     @Transactional
     public Volunteer ensureVolunteerProfile(String accountId) {
