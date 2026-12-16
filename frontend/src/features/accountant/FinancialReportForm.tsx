@@ -215,7 +215,10 @@ export const FinancialReportForm: React.FC = () => {
       ]);
       setAggregation(aggRes.data || null);
       setReports(rptRes.data || []);
-      const camps = campRes.data || [];
+      const camps: Campaign[] = (campRes.data || []).map((c) => ({
+        ...c,
+        coverGradient: c.coverGradient ?? '',
+      }));
       setCampaignOptions(camps);
       if (!expCampId && camps[0]) setExpCampId(camps[0].campaignId);
     } catch (err) {
