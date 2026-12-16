@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Lock, User, KeyRound, ShieldAlert, ArrowRight, HeartHandshake, Loader2, CheckCircle2 } from 'lucide-react';
+import { Lock, User, KeyRound, ShieldAlert, ArrowRight, Loader2, CheckCircle2 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { authApi, extractAuthApiError, isAuthBackendUnreachable } from '../../api/auth.api';
 import { Account, Role } from '../../types/domain';
+import { HERO_COMMUNITY_IMAGE } from '../../utils/campaignMedia';
 
 interface SignInLocationState {
   registeredUsername?: string;
@@ -25,15 +26,14 @@ function getDefaultRouteForRole(role?: Role): string {
   }
 }
 
-/** SignInForm — Presentation Form (UC 2.1: Đăng nhập + OTP cho Admin/Kế toán) */
 export const SignInForm: React.FC = () => {
   const { signIn, applyAuthenticatedSession } = useAppStore();
   const navigate = useNavigate();
   const location = useLocation();
   const locState = (location.state as SignInLocationState | null) || null;
 
-  const [username, setUsername] = useState(locState?.registeredUsername || 'nhahaotam');
-  const [password, setPassword] = useState(locState?.registeredUsername ? '' : 'MatKhau123');
+  const [username, setUsername] = useState(locState?.registeredUsername || '');
+  const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [requireOtp, setRequireOtp] = useState(false);
   const [otpAccountId, setOtpAccountId] = useState('');
@@ -51,7 +51,7 @@ export const SignInForm: React.FC = () => {
       return;
     }
     if (requireOtp && !otp.trim()) {
-      setError('Vui lòng nhập mã OTP 6 chữ số.');
+      setError('Vui lòng nhập mã xác thực 6 chữ số.');
       return;
     }
 
@@ -112,29 +112,47 @@ export const SignInForm: React.FC = () => {
         navigate('/campaigns');
         return;
       }
-      setError(extractAuthApiError(err, 'Sai tên đăng nhập, mật khẩu hoặc mã OTP.'));
+      setError(extractAuthApiError(err, 'Sai tên đăng nhập, mật khẩu hoặc mã xác thực.'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto my-6">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-7">
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center mx-auto mb-3">
-            <HeartHandshake className="w-7 h-7" />
+    <div className="max-w-4xl mx-auto my-4 bg-white rounded-xl border border-[#E5E7E2] overflow-hidden grid grid-cols-1 md:grid-cols-12">
+      {/* Left documentary photo panel */}
+      <div className="hidden md:flex md:col-span-5 relative bg-[#174A3A] flex-col justify-between">
+        <img
+          src={HERO_COMMUNITY_IMAGE}
+          alt="Hoạt động cộng đồng Kết Nối Yêu Thương"
+          className="absolute inset-0 w-full h-full object-cover opacity-35"
+        />
+        <div className="relative p-7 flex flex-col justify-between h-full text-white">
+          <p className="text-xs font-medium tracking-wide text-white/85">Quỹ Kết Nối Yêu Thương</p>
+          <div className="space-y-2.5">
+            <h2 className="font-editorial text-2xl font-medium leading-snug text-white">
+              Đồng hành minh bạch trên từng chặng đường sẻ chia.
+            </h2>
+            <p className="text-xs text-white/85 leading-relaxed">
+              Đăng nhập để theo dõi chứng từ quyên góp, lịch hoạt động tình nguyện hoặc tiến độ thẩm định hồ sơ hỗ trợ của bạn.
+            </p>
           </div>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">Đăng nhập hệ thống</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Truy cập bằng tài khoản đã đăng ký (Phiên JWT 30 phút không hoạt động / tối đa 24h)
+        </div>
+      </div>
+
+      {/* Right form */}
+      <div className="md:col-span-7 p-7 sm:p-9">
+        <div className="mb-6">
+          <h1 className="font-editorial text-2xl font-medium text-[#202722]">Đăng nhập</h1>
+          <p className="text-sm text-[#606B65] mt-1">
+            Sử dụng tài khoản thành viên của bạn để tiếp tục.
           </p>
         </div>
 
         {notice && !error && (
           <div
             role="status"
-            className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2"
+            className="mb-4 p-3 rounded-lg bg-[#EEF6F2] border border-[#CDE2D7] text-xs text-[#174A3A] flex items-start gap-2"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{notice}</span>
@@ -144,7 +162,7 @@ export const SignInForm: React.FC = () => {
         {error && (
           <div
             role="alert"
-            className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2"
+            className="mb-4 p-3 rounded-lg bg-[#FDF1F1] border border-[#EFCAC9] text-xs text-[#8E2322] flex items-start gap-2"
           >
             <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -153,15 +171,16 @@ export const SignInForm: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="signin-username" className="block text-sm font-medium text-slate-700 mb-1.5">
+            <label htmlFor="signin-username" className="block text-sm font-medium text-[#202722] mb-1.5">
               Tên đăng nhập hoặc Email
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-[#606B65] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="signin-username"
                 type="text"
                 required
+                autoComplete="username"
                 value={username}
                 onChange={(e) => {
                   setUsername(e.target.value);
@@ -170,42 +189,46 @@ export const SignInForm: React.FC = () => {
                   setOtpAccountId('');
                   setOtpChallengeToken('');
                 }}
-                placeholder="VD: nhahaotam, admin, ketoan"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                placeholder="Nhập tên đăng nhập hoặc email"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm text-[#202722] focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
               />
             </div>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="signin-password" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="signin-password" className="block text-sm font-medium text-[#202722]">
                 Mật khẩu
               </label>
-              <Link to="/auth/forgot-password" className="text-xs font-medium text-primary-700 hover:underline">
+              <Link to="/auth/forgot-password" className="text-xs font-medium text-[#174A3A] hover:underline">
                 Quên mật khẩu?
               </Link>
             </div>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#606B65] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="signin-password"
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Tối thiểu 8 ký tự gồm chữ và số"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                placeholder="Nhập mật khẩu của bạn"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm text-[#202722] focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
               />
             </div>
           </div>
 
           {requireOtp && (
-            <div className="p-3.5 rounded-xl bg-primary-50 border border-primary-200 space-y-2">
-              <label htmlFor="signin-otp" className="block text-sm font-semibold text-primary-900">
-                Xác thực 2 lớp (TOTP) — Bắt buộc cho Quản trị viên & Kế toán
+            <div className="p-4 rounded-lg bg-[#FAF9F6] border border-[#E5E7E2] space-y-2">
+              <label htmlFor="signin-otp" className="block text-sm font-medium text-[#202722]">
+                Mã xác thực 2 bước (6 chữ số)
               </label>
+              <p className="text-xs text-[#606B65]">
+                Nhập mã xác thực từ ứng dụng bảo mật để hoàn tất đăng nhập tài khoản quản trị hoặc kế toán.
+              </p>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-primary-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <KeyRound className="w-4 h-4 text-[#174A3A] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="signin-otp"
                   type="text"
@@ -213,8 +236,8 @@ export const SignInForm: React.FC = () => {
                   required
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
-                  placeholder="Nhập mã 6 số (Demo: 123456)"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-primary-300 bg-white text-sm font-mono tracking-widest focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                  placeholder="000000"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-sm font-mono tracking-widest text-[#202722] focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
                 />
               </div>
             </div>
@@ -223,7 +246,7 @@ export const SignInForm: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-60 text-white font-medium text-sm transition-colors cursor-pointer"
           >
             {submitting ? (
               <>
@@ -232,25 +255,17 @@ export const SignInForm: React.FC = () => {
               </>
             ) : (
               <>
-                <span>{requireOtp ? 'Xác nhận OTP & Đăng nhập' : 'Đăng nhập'}</span>
+                <span>{requireOtp ? 'Xác nhận và đăng nhập' : 'Đăng nhập'}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
         </form>
 
-        <div className="mt-5 pt-5 border-t border-slate-100 text-xs text-slate-600 space-y-1.5">
-          <p className="font-semibold text-slate-700">Tài khoản thử nghiệm nhanh (Mật khẩu: MatKhau123):</p>
-          <p>
-            <code>nhahaotam</code> • <code>tinhnguyenvien</code> • <code>nguoithuhuong</code> •{' '}
-            <code>admin</code> (OTP: 123456) • <code>ketoan</code> (OTP: 123456)
-          </p>
-        </div>
-
-        <p className="text-center text-sm text-slate-600 mt-5">
+        <p className="text-sm text-[#606B65] mt-6 pt-5 border-t border-[#E5E7E2]">
           Chưa có tài khoản?{' '}
-          <Link to="/auth/signup" className="font-semibold text-primary-700 hover:underline">
-            Đăng ký ngay
+          <Link to="/auth/signup" className="font-medium text-[#174A3A] hover:underline">
+            Đăng ký tài khoản mới
           </Link>
         </p>
       </div>

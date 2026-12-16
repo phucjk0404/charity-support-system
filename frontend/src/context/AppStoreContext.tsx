@@ -717,13 +717,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         pushToast({
           type: 'success',
           title: 'Thanh toán trực tuyến thành công!',
-          description: `Mã giao dịch ${transactionId} đã được đối soát ACID và cộng vào quỹ chiến dịch.`,
+          description: `Mã giao dịch ${transactionId} đã được xác nhận và cộng vào quỹ chiến dịch.`,
         });
       } else if (outcome === 'PENDING_RETRY') {
         pushToast({
           type: 'warning',
           title: 'Mất kết nối tạm thời với Cổng thanh toán',
-          description: `Giao dịch ${transactionId} đã lưu trạng thái PENDING_RETRY để RetryJob đối soát lại.`,
+          description: `Giao dịch ${transactionId} đang được ghi nhận chờ đối soát lại.`,
         });
       } else {
         pushToast({
@@ -982,7 +982,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       pushToast({
         type: approve ? 'success' : 'info',
         title: approve ? 'Đã chấp thuận đơn tình nguyện viên' : 'Đã từ chối đơn tình nguyện viên',
-        description: 'NotificationWorkerProcess đã gửi thông báo bất đồng bộ tới người đăng ký.',
+        description: 'Email thông báo kết quả đã được gửi tới người đăng ký.',
       });
     },
     [campaigns, currentUser, enqueueNotification, pushToast, volunteerRegistrations]
@@ -1050,7 +1050,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       pushToast({
         type: approve ? 'success' : 'info',
         title: approve ? 'Đã phê duyệt hồ sơ hỗ trợ' : 'Đã từ chối hồ sơ hỗ trợ',
-        description: 'Thông báo kết quả xét duyệt đã được đẩy vào NotificationQueue.',
+        description: 'Email thông báo kết quả xét duyệt đã được gửi tới người thụ hưởng.',
       });
     },
     [campaigns, currentUser, enqueueNotification, pushToast, supportRequests]

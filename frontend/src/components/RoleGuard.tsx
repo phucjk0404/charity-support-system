@@ -9,37 +9,31 @@ interface RoleGuardProps {
   children: React.ReactNode;
 }
 
-/**
- * RoleGuard — Bảo vệ tuyến đường phía trình duyệt (Client-side RBAC khớp AS01 Mục 7.3.1
- * & Describe the Run-time Architecture Mục 2.8.2).
- * Không thay thế kiểm soát phía Server (SecurityFilter + @PreAuthorize), mà giúp đồng bộ UX
- * 401 (chưa đăng nhập) / 403 (sai vai trò) ngay trên WebClientProcess.
- */
 export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, children }) => {
   const { currentUser } = useAppStore();
 
   if (!currentUser) {
     return (
-      <div className="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
-          <LogIn className="w-6 h-6" />
+      <div className="max-w-lg mx-auto my-12 bg-white rounded-xl border border-[#E5E7E2] p-8 text-center space-y-4">
+        <div className="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[#EDF4F1] text-[#174A3A] mx-auto">
+          <LogIn className="w-5 h-5" />
         </div>
-        <h1 className="font-heading text-xl font-bold text-primary-900">Yêu cầu đăng nhập (401)</h1>
-        <p className="text-sm text-slate-600">
-          Vui lòng đăng nhập bằng tài khoản phù hợp ({allowedRoles.map((r) => ROLE_LABELS[r]).join(', ')}) để truy cập
-          chức năng này.
+        <h1 className="font-editorial text-xl font-semibold text-[#202722]">Vui lòng đăng nhập để tiếp tục</h1>
+        <p className="text-sm text-[#606B65] leading-relaxed">
+          Chức năng này dành cho tài khoản thuộc nhóm{' '}
+          <strong className="text-[#202722]">{allowedRoles.map((r) => ROLE_LABELS[r]).join(', ')}</strong>.
         </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <Link
             to="/auth/signin"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#174A3A] hover:bg-[#10382C] text-white text-sm font-medium transition-colors"
           >
             <LogIn className="w-4 h-4" />
             Đăng nhập ngay
           </Link>
           <Link
             to="/campaigns"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-[#202722] text-sm font-medium transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             Về trang chiến dịch
@@ -51,19 +45,20 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, children }) 
 
   if (!allowedRoles.includes(currentUser.role)) {
     return (
-      <div className="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-red-200 shadow-sm p-8 text-center space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
-          <ShieldAlert className="w-6 h-6" />
+      <div className="max-w-lg mx-auto my-12 bg-white rounded-xl border border-[#E8C8C8] p-8 text-center space-y-4">
+        <div className="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[#FBF1F1] text-[#A62C2B] mx-auto">
+          <ShieldAlert className="w-5 h-5" />
         </div>
-        <h1 className="font-heading text-xl font-bold text-red-800">Không có quyền truy cập (403 Forbidden)</h1>
-        <p className="text-sm text-slate-600">
-          Tài khoản hiện tại có vai trò <strong>{ROLE_LABELS[currentUser.role]}</strong>. Chức năng này chỉ dành cho:{' '}
-          <strong>{allowedRoles.map((r) => ROLE_LABELS[r]).join(', ')}</strong>.
+        <h1 className="font-editorial text-xl font-semibold text-[#A62C2B]">Không có quyền truy cập</h1>
+        <p className="text-sm text-[#606B65] leading-relaxed">
+          Tài khoản hiện tại thuộc vai trò <strong className="text-[#202722]">{ROLE_LABELS[currentUser.role]}</strong>.
+          Trang này chỉ dành cho:{' '}
+          <strong className="text-[#202722]">{allowedRoles.map((r) => ROLE_LABELS[r]).join(', ')}</strong>.
         </p>
         <div className="pt-2">
           <Link
             to="/campaigns"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#174A3A] hover:bg-[#10382C] text-white text-sm font-medium transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             Quay lại danh sách chiến dịch

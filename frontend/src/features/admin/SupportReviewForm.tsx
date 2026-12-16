@@ -7,7 +7,6 @@ import {
   AlertCircle,
   RefreshCw,
   Loader2,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
@@ -22,7 +21,6 @@ import {
   SupportRequestDTO,
 } from '../../api/support.api';
 
-/** SupportReviewForm — Presentation Form (UC 2.14 & UC 2.19: Duyệt hồ sơ người thụ hưởng) */
 export const SupportReviewForm: React.FC = () => {
   const { supportRequests: demoRequests, campaigns, reviewSupportRequest } = useAppStore();
   const [statusFilter, setStatusFilter] = useState<ReviewStatus | 'ALL'>('ALL');
@@ -86,8 +84,8 @@ export const SupportReviewForm: React.FC = () => {
       reviewSupportRequest(req.requestId, approve, rejectionReason);
       setPageNotice(
         approve
-          ? `Đã phê duyệt hồ sơ ${req.requestId} và phát thông báo (Demo).`
-          : `Đã từ chối hồ sơ ${req.requestId} (Demo).`
+          ? `Đã phê duyệt hồ sơ ${req.requestId} và gửi thông báo kết quả.`
+          : `Đã từ chối hồ sơ ${req.requestId}.`
       );
       return;
     }
@@ -109,8 +107,8 @@ export const SupportReviewForm: React.FC = () => {
         );
         setPageNotice(
           approve
-            ? `Đã phê duyệt hồ sơ ${req.requestId}, tạo chứng từ SupportReceipt và đưa email kết quả vào hàng đợi UC 2.19.`
-            : `Đã từ chối hồ sơ ${req.requestId} và đưa email kết quả vào hàng đợi UC 2.19.`
+            ? `Đã phê duyệt hồ sơ ${req.requestId}, lập biên nhận giải ngân và gửi email thông báo tới người thụ hưởng.`
+            : `Đã từ chối hồ sơ ${req.requestId} và gửi email thông báo tới người thụ hưởng.`
         );
       }
     } catch (err) {
@@ -122,56 +120,44 @@ export const SupportReviewForm: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-1.5">
-            SupportReviewForm — UC 2.14 + Async Notification (UC 2.19)
-          </span>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">
-            Thẩm định &amp; duyệt hồ sơ người thụ hưởng ({pendingCount} chờ duyệt)
+          <h1 className="font-editorial text-2xl font-semibold text-[#202722]">
+            Thẩm định hồ sơ hỗ trợ
           </h1>
+          <p className="text-sm text-[#606B65] mt-1 tabular-nums">
+            Xem xét hoàn cảnh, đối chiếu minh chứng và phê duyệt giải ngân ({pendingCount} hồ sơ đang chờ duyệt).
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-              usingRealApi
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'bg-slate-100 text-slate-600 border border-slate-200'
-            }`}
+        {usingRealApi && (
+          <button
+            type="button"
+            onClick={() => void loadRequests()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#202722] cursor-pointer"
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            {usingRealApi ? 'API thật (@Version + UC 2.19)' : 'Chế độ Demo'}
-          </span>
-          {usingRealApi && (
-            <button
-              type="button"
-              onClick={() => void loadRequests()}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Tải lại
-            </button>
-          )}
-        </div>
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Làm mới
+          </button>
+        )}
       </div>
 
-      {/* Status filter tabs */}
-      <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold">
+      {/* Filter Tabs */}
+      <div className="inline-flex flex-wrap gap-1.5 p-1 rounded-lg bg-white border border-[#E5E7E2] text-xs font-medium">
         {(
           [
             { id: 'ALL', label: 'Tất cả' },
-            { id: 'PENDING', label: 'Chờ duyệt (PENDING)' },
-            { id: 'APPROVED', label: 'Đã duyệt (APPROVED)' },
-            { id: 'REJECTED', label: 'Từ chối (REJECTED)' },
+            { id: 'PENDING', label: 'Chờ duyệt' },
+            { id: 'APPROVED', label: 'Đã duyệt' },
+            { id: 'REJECTED', label: 'Đã từ chối' },
           ] as const
         ).map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setStatusFilter(tab.id)}
-            className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
-              statusFilter === tab.id ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+            className={`px-3.5 py-1.5 rounded-md cursor-pointer transition-colors ${
+              statusFilter === tab.id ? 'bg-[#174A3A] text-white' : 'text-[#606B65] hover:text-[#202722]'
             }`}
           >
             {tab.label}
@@ -182,7 +168,7 @@ export const SupportReviewForm: React.FC = () => {
       {pageNotice && (
         <div
           role="status"
-          className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-2"
+          className="p-3.5 rounded-lg bg-[#EDF6F1] border border-[#CBE3D6] text-xs text-[#1E6F4E] flex items-center justify-between gap-2"
         >
           <span className="inline-flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -191,7 +177,8 @@ export const SupportReviewForm: React.FC = () => {
           <button
             type="button"
             onClick={() => setPageNotice('')}
-            className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+            aria-label="Đóng thông báo"
+            className="text-[#1E6F4E] hover:opacity-75 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -201,13 +188,17 @@ export const SupportReviewForm: React.FC = () => {
       {pageError && (
         <div
           role="alert"
-          className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-2"
+          className="p-3.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-xs text-[#A62C2B] flex items-center justify-between gap-2"
         >
           <span className="inline-flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             {pageError}
           </span>
-          <button type="button" onClick={() => void loadRequests()} className="underline font-semibold cursor-pointer">
+          <button
+            type="button"
+            onClick={() => void loadRequests()}
+            className="underline font-medium cursor-pointer"
+          >
             Tải lại
           </button>
         </div>
@@ -215,12 +206,12 @@ export const SupportReviewForm: React.FC = () => {
 
       <div className="space-y-3">
         {loading && list.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
+          <div className="bg-white rounded-xl border border-[#E5E7E2] p-12 text-center text-sm text-[#606B65] flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-[#174A3A]" />
             Đang tải hồ sơ người thụ hưởng...
           </div>
         ) : list.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+          <div className="bg-white rounded-xl border border-[#E5E7E2] p-12 text-center text-sm text-[#606B65]">
             Không có hồ sơ hỗ trợ nào ở trạng thái đã chọn.
           </div>
         ) : (
@@ -231,52 +222,49 @@ export const SupportReviewForm: React.FC = () => {
             const isBusy = processingId === req.requestId;
 
             return (
-              <div key={req.requestId} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div key={req.requestId} className="bg-white rounded-xl border border-[#E5E7E2] p-5 space-y-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-slate-500">{req.requestId}</span>
+                      <span className="font-mono text-xs text-[#606B65]">{req.requestId}</span>
                       <StatusBadge status={req.reviewStatus} />
-                      <span className="text-[11px] text-slate-400 font-mono tabular-nums">@Version={req.version}</span>
                     </div>
-                    <h2 className="font-heading text-base font-bold text-slate-900 mt-1">
-                      {req.beneficiaryName}
-                    </h2>
+                    <h2 className="text-base font-semibold text-[#202722] mt-1">{req.beneficiaryName}</h2>
                     {req.beneficiaryAddress && (
-                      <p className="text-xs text-slate-500">{req.beneficiaryAddress}</p>
+                      <p className="text-xs text-[#606B65]">{req.beneficiaryAddress}</p>
                     )}
-                    <p className="text-xs font-semibold text-primary-800 mt-0.5">
+                    <p className="text-xs font-medium text-[#174A3A] mt-0.5">
                       Chiến dịch: {req.campaignName || camp?.campaignName || req.campaignId}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs text-slate-500">Mức hỗ trợ đề nghị</p>
-                    <p className="font-heading text-xl font-bold text-cta-600 tabular-nums">
+                    <p className="text-xs text-[#606B65]">Mức hỗ trợ đề nghị</p>
+                    <p className="font-editorial text-xl font-semibold text-[#174A3A] tabular-nums">
                       {formatVND(req.requestedAmount)}
                     </p>
                   </div>
                 </div>
 
-                <p className="text-sm text-slate-700 bg-slate-50 p-3.5 rounded-xl leading-relaxed">
+                <p className="text-sm text-[#202722] bg-[#FAF9F6] border border-[#E5E7E2] p-3.5 rounded-lg leading-relaxed">
                   {req.circumstanceDetail}
                 </p>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1.5 text-primary-700 font-medium">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#606B65]">
+                  <span className="inline-flex items-center gap-1.5 text-[#174A3A] font-medium">
                     <Paperclip className="w-3.5 h-3.5" />
                     Minh chứng: {req.evidenceDocumentUrl || 'Không đính kèm'}
                   </span>
-                  <span>Nộp lúc: {formatDateTime(req.submittedAt)}</span>
+                  <span className="tabular-nums">Nộp lúc: {formatDateTime(req.submittedAt)}</span>
                 </div>
 
                 {req.reviewStatus === 'PENDING' ? (
-                  <div className="pt-3 border-t border-slate-100">
+                  <div className="pt-3 border-t border-[#E5E7E2]">
                     {rejectingId === req.requestId ? (
                       <div className="space-y-2">
                         {rejectError && (
                           <div
                             role="alert"
-                            className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-1.5"
+                            className="p-2.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-xs text-[#A62C2B] flex items-center gap-1.5"
                           >
                             <AlertCircle className="w-4 h-4 shrink-0" />
                             <span>{rejectError}</span>
@@ -290,17 +278,15 @@ export const SupportReviewForm: React.FC = () => {
                               setReason(e.target.value);
                               if (rejectError) setRejectError('');
                             }}
-                            placeholder="Bắt buộc nhập lý do từ chối hồ sơ hỗ trợ..."
-                            className="flex-1 px-3 py-2 rounded-lg border border-red-300 text-xs focus:outline-none focus:ring-2 focus:ring-red-200"
+                            placeholder="Nhập lý do từ chối hồ sơ hỗ trợ..."
+                            className="flex-1 px-3 py-2 rounded-lg border border-[#E8C8C8] text-xs text-[#202722] focus:outline-none focus:border-[#A62C2B]"
                           />
                           <button
                             type="button"
                             disabled={isBusy}
                             onClick={async () => {
                               if (!reason.trim()) {
-                                setRejectError(
-                                  'Khi từ chối hồ sơ người thụ hưởng bắt buộc phải nhập lý do từ chối.'
-                                );
+                                setRejectError('Vui lòng nhập lý do từ chối hồ sơ.');
                                 return;
                               }
                               await handleDecision(req, false, reason.trim());
@@ -308,7 +294,7 @@ export const SupportReviewForm: React.FC = () => {
                               setReason('');
                               setRejectError('');
                             }}
-                            className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                            className="px-3.5 py-2 rounded-lg bg-[#A62C2B] hover:bg-[#8C2322] disabled:opacity-60 text-white text-xs font-medium cursor-pointer"
                           >
                             {isBusy ? 'Đang xử lý...' : 'Xác nhận từ chối'}
                           </button>
@@ -320,7 +306,7 @@ export const SupportReviewForm: React.FC = () => {
                               setReason('');
                               setRejectError('');
                             }}
-                            className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 cursor-pointer"
+                            className="px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-xs font-medium text-[#202722] hover:bg-[#FAF9F6] cursor-pointer"
                           >
                             Hủy
                           </button>
@@ -328,11 +314,11 @@ export const SupportReviewForm: React.FC = () => {
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] text-slate-500 inline-flex items-center gap-1">
-                          <Mail className="w-3.5 h-3.5 text-primary-600" />
+                        <span className="text-xs text-[#606B65] inline-flex items-center gap-1.5">
+                          <Mail className="w-3.5 h-3.5 text-[#174A3A]" />
                           {isCampaignClosed
-                            ? 'Chiến dịch đã đóng/hoàn thành — không thể phê duyệt thêm hồ sơ.'
-                            : 'Tự động tạo SupportReceipt & thông báo bất đồng bộ khi duyệt'}
+                            ? 'Chiến dịch đã đóng — không thể phê duyệt thêm hồ sơ.'
+                            : 'Tự động tạo biên nhận hỗ trợ và gửi thông báo sau khi phê duyệt'}
                         </span>
                         <div className="flex items-center gap-2">
                           <button
@@ -343,7 +329,7 @@ export const SupportReviewForm: React.FC = () => {
                               setReason('');
                               setRejectError('');
                             }}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E8C8C8] bg-[#FBF1F1] text-[#A62C2B] hover:bg-[#F5E0E0] text-xs font-medium cursor-pointer disabled:opacity-50"
                           >
                             <XCircle className="w-4 h-4" />
                             Từ chối
@@ -352,7 +338,7 @@ export const SupportReviewForm: React.FC = () => {
                             type="button"
                             disabled={isCampaignClosed || isBusy}
                             onClick={() => void handleDecision(req, true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:bg-[#C7CEC9] disabled:cursor-not-allowed text-white text-xs font-medium cursor-pointer"
                           >
                             {isBusy ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -366,8 +352,9 @@ export const SupportReviewForm: React.FC = () => {
                     )}
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500 pt-1">
-                    Đã thẩm định bởi <strong>{req.reviewedBy}</strong> lúc {formatDateTime(req.reviewedAt || '')}
+                  <p className="text-xs text-[#606B65] pt-1 tabular-nums">
+                    Đã thẩm định bởi <strong className="text-[#202722]">{req.reviewedBy}</strong> lúc{' '}
+                    {formatDateTime(req.reviewedAt || '')}
                     {req.rejectionReason ? ` — Lý do: ${req.rejectionReason}` : ''}
                   </p>
                 )}

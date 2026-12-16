@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserPlus, AlertCircle, Heart, HandHelping, LifeBuoy, Loader2 } from 'lucide-react';
+import { AlertCircle, Heart, HandHelping, LifeBuoy, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { authApi, extractAuthApiError, isAuthBackendUnreachable } from '../../api/auth.api';
 
-/** SignUpForm — Presentation Form (UC 2.2: Đăng ký tài khoản) */
 export const SignUpForm: React.FC = () => {
   const { signUp, pushToast } = useAppStore();
   const navigate = useNavigate();
@@ -16,7 +15,6 @@ export const SignUpForm: React.FC = () => {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  // Extended fields
   const [skills, setSkills] = useState('');
   const [availability, setAvailability] = useState('');
   const [address, setAddress] = useState('');
@@ -68,13 +66,13 @@ export const SignUpForm: React.FC = () => {
 
       pushToast({
         type: 'success',
-        title: 'Đăng ký tài khoản thành công!',
-        description: `Tài khoản ${res.data?.username || cleanUsername} đã được tạo. Vui lòng đăng nhập.`,
+        title: 'Tạo tài khoản thành công',
+        description: `Chào mừng ${cleanFullName}. Vui lòng đăng nhập để bắt đầu.`,
       });
       navigate('/auth/signin', {
         state: {
           registeredUsername: res.data?.username || cleanUsername,
-          notice: 'Đăng ký tài khoản thành công! Vui lòng đăng nhập bằng mật khẩu vừa tạo.',
+          notice: 'Đăng ký tài khoản thành công. Vui lòng đăng nhập bằng mật khẩu vừa tạo.',
         },
       });
     } catch (err) {
@@ -107,39 +105,38 @@ export const SignUpForm: React.FC = () => {
     {
       id: 'DONOR' as const,
       title: 'Nhà hảo tâm',
-      desc: 'Quyên góp trực tuyến và theo dõi minh bạch quỹ',
-      icon: <Heart className="w-5 h-5" />,
+      desc: 'Đóng góp và theo dõi sao kê từng chiến dịch',
+      icon: <Heart className="w-4 h-4" />,
     },
     {
       id: 'VOLUNTEER' as const,
       title: 'Tình nguyện viên',
-      desc: 'Đăng ký tham gia trực tiếp các chiến dịch cộng đồng',
-      icon: <HandHelping className="w-5 h-5" />,
+      desc: 'Tham gia trực tiếp các hoạt động tại địa phương',
+      icon: <HandHelping className="w-4 h-4" />,
     },
     {
       id: 'BENEFICIARY' as const,
       title: 'Người thụ hưởng',
-      desc: 'Gửi hồ sơ đề nghị hỗ trợ từ các chiến dịch đang mở',
-      icon: <LifeBuoy className="w-5 h-5" />,
+      desc: 'Nộp hồ sơ đề nghị hỗ trợ và theo dõi giải ngân',
+      icon: <LifeBuoy className="w-4 h-4" />,
     },
   ];
 
   return (
     <div className="max-w-2xl mx-auto my-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-7">
+      <div className="bg-white rounded-xl border border-[#E5E7E2] p-7 sm:p-9">
         <div className="mb-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-2">
-            <UserPlus className="w-3.5 h-3.5" />
-            SignUpForm — UC 2.2
-          </div>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">Tạo tài khoản mới</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Chọn vai trò phù hợp để đồng hành cùng các chiến dịch thiện nguyện minh bạch.
+          <h1 className="font-editorial text-2xl font-medium text-[#202722]">Tạo tài khoản mới</h1>
+          <p className="text-sm text-[#606B65] mt-1">
+            Chọn vai trò phù hợp để cùng tham gia các hoạt động hỗ trợ cộng đồng.
           </p>
         </div>
 
         {error && (
-          <div role="alert" className="mb-5 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+          <div
+            role="alert"
+            className="mb-5 p-3 rounded-lg bg-[#FDF1F1] border border-[#EFCAC9] text-xs text-[#8E2322] flex items-center gap-2"
+          >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -147,7 +144,7 @@ export const SignUpForm: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <span className="block text-sm font-semibold text-slate-700 mb-2">Vai trò đăng ký</span>
+            <span className="block text-sm font-medium text-[#202722] mb-2">Bạn muốn tham gia với vai trò</span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {roleCards.map((c) => {
                 const selected = role === c.id;
@@ -156,15 +153,15 @@ export const SignUpForm: React.FC = () => {
                     key={c.id}
                     type="button"
                     onClick={() => setRole(c.id)}
-                    className={`text-left p-3.5 rounded-xl border-2 transition-colors cursor-pointer ${
+                    className={`text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
                       selected
-                        ? 'border-primary-600 bg-primary-50/70'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
+                        ? 'border-[#174A3A] bg-[#F1F6F4]'
+                        : 'border-[#E5E7E2] hover:border-[#C5DAD1] bg-white'
                     }`}
                   >
-                    <div className={`mb-2 ${selected ? 'text-primary-700' : 'text-slate-500'}`}>{c.icon}</div>
-                    <p className="text-sm font-heading font-semibold text-slate-900">{c.title}</p>
-                    <p className="text-xs text-slate-600 mt-0.5 leading-snug">{c.desc}</p>
+                    <div className={`mb-2 ${selected ? 'text-[#174A3A]' : 'text-[#606B65]'}`}>{c.icon}</div>
+                    <p className="text-sm font-medium text-[#202722]">{c.title}</p>
+                    <p className="text-xs text-[#606B65] mt-0.5 leading-snug">{c.desc}</p>
                   </button>
                 );
               })}
@@ -173,7 +170,7 @@ export const SignUpForm: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="su-fullname" className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="su-fullname" className="block text-sm font-medium text-[#202722] mb-1.5">
                 Họ và tên *
               </label>
               <input
@@ -183,11 +180,11 @@ export const SignUpForm: React.FC = () => {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Nguyễn Văn An"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
               />
             </div>
             <div>
-              <label htmlFor="su-username" className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="su-username" className="block text-sm font-medium text-[#202722] mb-1.5">
                 Tên đăng nhập *
               </label>
               <input
@@ -197,12 +194,12 @@ export const SignUpForm: React.FC = () => {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="nguyenvanan"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
               />
             </div>
             <div>
-              <label htmlFor="su-email" className="block text-sm font-medium text-slate-700 mb-1">
-                Địa chỉ Email *
+              <label htmlFor="su-email" className="block text-sm font-medium text-[#202722] mb-1.5">
+                Địa chỉ email *
               </label>
               <input
                 id="su-email"
@@ -211,11 +208,11 @@ export const SignUpForm: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="email@example.com"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
               />
             </div>
             <div>
-              <label htmlFor="su-phone" className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="su-phone" className="block text-sm font-medium text-[#202722] mb-1.5">
                 Số điện thoại *
               </label>
               <input
@@ -225,12 +222,12 @@ export const SignUpForm: React.FC = () => {
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="0912345678"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm tabular-nums focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
               />
             </div>
             <div>
-              <label htmlFor="su-pw" className="block text-sm font-medium text-slate-700 mb-1">
-                Mật khẩu * (tối thiểu 8 ký tự, chữ + số)
+              <label htmlFor="su-pw" className="block text-sm font-medium text-[#202722] mb-1.5">
+                Mật khẩu *
               </label>
               <input
                 id="su-pw"
@@ -238,11 +235,12 @@ export const SignUpForm: React.FC = () => {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                placeholder="Tối thiểu 8 ký tự, gồm chữ và số"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
               />
             </div>
             <div>
-              <label htmlFor="su-cpw" className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="su-cpw" className="block text-sm font-medium text-[#202722] mb-1.5">
                 Xác nhận mật khẩu *
               </label>
               <input
@@ -251,19 +249,18 @@ export const SignUpForm: React.FC = () => {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+                placeholder="Nhập lại mật khẩu"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
               />
             </div>
           </div>
 
           {role === 'VOLUNTEER' && (
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-              <p className="text-xs font-semibold text-primary-800 uppercase tracking-wide">
-                Thông tin mở rộng Tình nguyện viên (bảng Volunteer)
-              </p>
+            <div className="p-4 rounded-lg bg-[#FAF9F6] border border-[#E5E7E2] space-y-3">
+              <p className="text-xs font-medium text-[#202722]">Thông tin hồ sơ tình nguyện viên</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="su-skills" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="su-skills" className="block text-xs font-medium text-[#606B65] mb-1">
                     Kỹ năng tham gia
                   </label>
                   <input
@@ -271,21 +268,21 @@ export const SignUpForm: React.FC = () => {
                     type="text"
                     value={skills}
                     onChange={(e) => setSkills(e.target.value)}
-                    placeholder="VD: Sơ cứu, lái xe, tổ chức sự kiện"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                    placeholder="Sơ cứu, hậu cần, truyền thông..."
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="su-avail" className="block text-xs font-medium text-slate-700 mb-1">
-                    Lịch rảnh dự kiến
+                  <label htmlFor="su-avail" className="block text-xs font-medium text-[#606B65] mb-1">
+                    Thời gian có thể tham gia
                   </label>
                   <input
                     id="su-avail"
                     type="text"
                     value={availability}
                     onChange={(e) => setAvailability(e.target.value)}
-                    placeholder="VD: Thứ 7, Chủ nhật"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                    placeholder="Cuối tuần, buổi tối..."
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm"
                   />
                 </div>
               </div>
@@ -293,12 +290,10 @@ export const SignUpForm: React.FC = () => {
           )}
 
           {role === 'BENEFICIARY' && (
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-              <p className="text-xs font-semibold text-primary-800 uppercase tracking-wide">
-                Thông tin mở rộng Người thụ hưởng (bảng Beneficiary)
-              </p>
+            <div className="p-4 rounded-lg bg-[#FAF9F6] border border-[#E5E7E2] space-y-3">
+              <p className="text-xs font-medium text-[#202722]">Thông tin hồ sơ người thụ hưởng</p>
               <div>
-                <label htmlFor="su-addr" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="su-addr" className="block text-xs font-medium text-[#606B65] mb-1">
                   Địa chỉ cư trú
                 </label>
                 <input
@@ -307,37 +302,37 @@ export const SignUpForm: React.FC = () => {
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="Xã/Phường, Quận/Huyện, Tỉnh/Thành phố"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm"
                 />
               </div>
               <div>
-                <label htmlFor="su-circ" className="block text-xs font-medium text-slate-700 mb-1">
-                  Tóm tắt hoàn cảnh khó khăn
+                <label htmlFor="su-circ" className="block text-xs font-medium text-[#606B65] mb-1">
+                  Tóm tắt hoàn cảnh
                 </label>
                 <textarea
                   id="su-circ"
                   rows={2}
                   value={circumstanceSummary}
                   onChange={(e) => setCircumstanceSummary(e.target.value)}
-                  placeholder="Mô tả ngắn gọn tình hình gia đình và nhu cầu hỗ trợ..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  placeholder="Chia sẻ ngắn gọn hoàn cảnh gia đình và nhu cầu cần hỗ trợ..."
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm"
                 />
               </div>
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row gap-3 pt-1">
             <button
               type="button"
               onClick={() => navigate('/campaigns')}
-              className="sm:w-1/3 py-2.5 px-4 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+              className="sm:w-1/3 py-2.5 px-4 rounded-lg border border-[#E5E7E2] hover:bg-[#FAF9F6] text-[#202722] font-medium text-sm transition-colors cursor-pointer"
             >
-              Hủy đăng ký
+              Hủy
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="sm:flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-cta-500 hover:bg-cta-600 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
+              className="sm:flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-60 text-white font-medium text-sm transition-colors cursor-pointer"
             >
               {submitting ? (
                 <>
@@ -345,16 +340,16 @@ export const SignUpForm: React.FC = () => {
                   <span>Đang tạo tài khoản...</span>
                 </>
               ) : (
-                <span>Hoàn tất đăng ký tài khoản</span>
+                <span>Tạo tài khoản</span>
               )}
             </button>
           </div>
         </form>
 
-        <p className="text-center text-sm text-slate-600 mt-5">
+        <p className="text-sm text-[#606B65] mt-6 pt-5 border-t border-[#E5E7E2]">
           Đã có tài khoản?{' '}
-          <Link to="/auth/signin" className="font-semibold text-primary-700 hover:underline">
-            Quay lại đăng nhập
+          <Link to="/auth/signin" className="font-medium text-[#174A3A] hover:underline">
+            Đăng nhập ngay
           </Link>
         </p>
       </div>

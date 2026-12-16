@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, CheckCircle2, FileText, ShieldCheck, XCircle } from 'lucide-react';
+import { X, CheckCircle2, FileText, Clock, XCircle } from 'lucide-react';
 import { Donation, Campaign } from '../../types/domain';
 import { formatDateTime, formatVND } from '../../utils/format';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -11,7 +11,6 @@ interface DonationDetailFormProps {
   onClose: () => void;
 }
 
-/** DonationDetailForm — Presentation Form (UC 2.6: Chi tiết chứng từ quyên góp) */
 export const DonationDetailForm: React.FC<DonationDetailFormProps> = ({
   donation,
   campaign,
@@ -20,104 +19,104 @@ export const DonationDetailForm: React.FC<DonationDetailFormProps> = ({
 }) => {
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#202722]/45 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="donation-detail-title"
     >
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-4 bg-primary-50 border-b border-primary-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-primary-700" />
-            <h2 id="donation-detail-title" className="font-heading text-base font-bold text-primary-900">
-              Chứng từ quyên góp (DonationDetailForm)
+      <div className="bg-white rounded-xl max-w-lg w-full shadow-lg border border-[#E5E7E2] overflow-hidden">
+        <div className="px-6 py-4 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <FileText className="w-4 h-4 text-[#174A3A]" />
+            <h2 id="donation-detail-title" className="font-editorial text-lg font-semibold text-[#202722]">
+              Biên nhận đóng góp
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="p-1 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 cursor-pointer"
+            className="p-1.5 rounded-md text-[#606B65] hover:bg-[#ECEEE9] hover:text-[#202722] cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-4 text-sm">
-          <div className="text-center py-3 rounded-xl bg-slate-50 border border-slate-100">
-            <p className="text-xs text-slate-500">Số tiền đóng góp</p>
-            <p className="font-heading text-2xl font-bold text-primary-900 mt-1 tabular-nums">
+        <div className="p-6 space-y-5 text-sm">
+          <div className="text-center py-4 px-4 rounded-lg bg-[#FAF9F6] border border-[#E5E7E2]">
+            <p className="text-xs text-[#606B65]">Số tiền đóng góp</p>
+            <p className="font-editorial text-3xl font-semibold text-[#174A3A] mt-1 tabular-nums">
               {formatVND(donation.amount)}
             </p>
-            <div className="mt-2">
+            <div className="mt-2.5">
               <StatusBadge status={donation.paymentStatus} />
             </div>
           </div>
 
           <dl className="space-y-2.5 text-xs">
-            <div className="flex justify-between gap-4 py-1.5 border-b border-slate-100">
-              <dt className="text-slate-500">Mã khoản quyên góp</dt>
-              <dd className="font-mono font-semibold text-slate-900">{donation.donationId}</dd>
+            <div className="flex justify-between gap-4 py-1.5 border-b border-[#F3F2EC]">
+              <dt className="text-[#606B65]">Mã biên nhận</dt>
+              <dd className="font-mono font-semibold text-[#202722]">{donation.donationId}</dd>
             </div>
-            <div className="flex justify-between gap-4 py-1.5 border-b border-slate-100">
-              <dt className="text-slate-500">Mã giao dịch cổng thanh toán</dt>
-              <dd className="font-mono font-semibold text-slate-900">{donation.transactionId}</dd>
+            <div className="flex justify-between gap-4 py-1.5 border-b border-[#F3F2EC]">
+              <dt className="text-[#606B65]">Mã giao dịch thanh toán</dt>
+              <dd className="font-mono font-semibold text-[#202722]">{donation.transactionId}</dd>
             </div>
-            <div className="flex justify-between gap-4 py-1.5 border-b border-slate-100">
-              <dt className="text-slate-500">Chiến dịch</dt>
-              <dd className="font-semibold text-slate-900 text-right">
+            <div className="flex justify-between gap-4 py-1.5 border-b border-[#F3F2EC]">
+              <dt className="text-[#606B65]">Chiến dịch thụ hưởng</dt>
+              <dd className="font-medium text-[#202722] text-right">
                 {campaignName || campaign?.campaignName || donation.campaignId}
               </dd>
             </div>
-            <div className="flex justify-between gap-4 py-1.5 border-b border-slate-100">
-              <dt className="text-slate-500">Người quyên góp</dt>
-              <dd className="font-semibold text-slate-900">{donation.donorName}</dd>
+            <div className="flex justify-between gap-4 py-1.5 border-b border-[#F3F2EC]">
+              <dt className="text-[#606B65]">Nhà hảo tâm</dt>
+              <dd className="font-medium text-[#202722]">{donation.donorName}</dd>
             </div>
-            <div className="flex justify-between gap-4 py-1.5 border-b border-slate-100">
-              <dt className="text-slate-500">Thời điểm thực hiện</dt>
-              <dd className="text-slate-800">{formatDateTime(donation.donatedAt)}</dd>
+            <div className="flex justify-between gap-4 py-1.5 border-b border-[#F3F2EC]">
+              <dt className="text-[#606B65]">Thời điểm ghi nhận</dt>
+              <dd className="text-[#202722] tabular-nums">{formatDateTime(donation.donatedAt)}</dd>
             </div>
-            <div className="py-1.5">
-              <dt className="text-slate-500 mb-1">Lời nhắn</dt>
-              <dd className="p-2.5 rounded-lg bg-slate-50 text-slate-700 italic">
+            <div className="pt-1.5">
+              <dt className="text-[#606B65] mb-1">Lời nhắn kèm theo</dt>
+              <dd className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E5E7E2] text-[#202722] leading-relaxed">
                 {donation.message || 'Không có lời nhắn kèm theo.'}
               </dd>
             </div>
           </dl>
 
           <div
-            className={`p-3 rounded-lg border text-xs flex items-center gap-2 ${
+            className={`p-3.5 rounded-lg border text-xs flex items-start gap-2.5 leading-relaxed ${
               donation.confirmed
-                ? 'bg-emerald-50 border-emerald-100 text-emerald-800'
+                ? 'bg-[#EDF6F1] border-[#CBE3D6] text-[#1E6F4E]'
                 : donation.paymentStatus === 'FAILED'
-                  ? 'bg-red-50 border-red-100 text-red-800'
-                  : 'bg-amber-50 border-amber-100 text-amber-800'
+                  ? 'bg-[#FBF1F1] border-[#E8C8C8] text-[#A62C2B]'
+                  : 'bg-[#FBF5EC] border-[#E8D5BA] text-[#9A5B13]'
             }`}
           >
             {donation.confirmed ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             ) : donation.paymentStatus === 'FAILED' ? (
-              <XCircle className="w-4 h-4 shrink-0" />
+              <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
             ) : (
-              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <Clock className="w-4 h-4 shrink-0 mt-0.5" />
             )}
             <span>
               {donation.confirmed
-                ? 'Đã đối soát thành công với Cổng thanh toán và ghi nhận vào sổ quỹ công khai.'
+                ? 'Khoản đóng góp đã được đối soát thành công và ghi nhận vào sổ quỹ công khai của chiến dịch.'
                 : donation.paymentStatus === 'FAILED'
-                  ? 'Giao dịch thanh toán thất bại hoặc đã hủy — không được cộng vào quỹ chiến dịch.'
-                  : 'Giao dịch đang chờ đối soát lại từ hệ thống (RetryJob).'}
+                  ? 'Giao dịch không thành công hoặc đã hủy nên chưa được cộng vào quỹ chiến dịch.'
+                  : 'Giao dịch đang chờ hệ thống đối soát lại với ngân hàng.'}
             </span>
           </div>
         </div>
 
-        <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <div className="px-6 py-3.5 bg-[#FAF9F6] border-t border-[#E5E7E2] flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-[#174A3A] hover:bg-[#10382C] text-white text-xs font-medium cursor-pointer"
           >
-            Đóng chứng từ
+            Đóng biên nhận
           </button>
         </div>
       </div>

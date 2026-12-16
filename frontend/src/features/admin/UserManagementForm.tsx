@@ -10,7 +10,6 @@ import {
   RefreshCw,
   CheckCircle2,
   Loader2,
-  ShieldCheck,
 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { Account, ROLE_LABELS, Role } from '../../types/domain';
@@ -23,7 +22,6 @@ import {
   isAdminBackendUnreachable,
 } from '../../api/admin.api';
 
-/** UserManagementForm — Presentation Form (UC 2.13: Quản lý người dùng) */
 export const UserManagementForm: React.FC = () => {
   const { currentUser, accounts: demoAccounts, updateAccountInfo, toggleAccountLock } = useAppStore();
   const [keyword, setKeyword] = useState('');
@@ -66,7 +64,7 @@ export const UserManagementForm: React.FC = () => {
         setUsingRealApi(false);
         setApiAccounts(null);
       } else {
-        setPageError(extractAdminApiError(err, 'Không thể tải danh sách người dùng từ máy chủ.'));
+        setPageError(extractAdminApiError(err, 'Không thể tải danh sách người dùng.'));
       }
     } finally {
       setLoading(false);
@@ -129,7 +127,7 @@ export const UserManagementForm: React.FC = () => {
     setPageError('');
     if (!usingRealApi) {
       updateAccountInfo(accountId, patch);
-      setPageNotice('Đã cập nhật thông tin tài khoản (chế độ Demo).');
+      setPageNotice('Đã cập nhật thông tin tài khoản.');
       return;
     }
     const res = await adminApi.updateUser(accountId, {
@@ -176,7 +174,7 @@ export const UserManagementForm: React.FC = () => {
     e.preventDefault();
     if (!lockingTarget) return;
     if (!lockReason.trim()) {
-      setLockError('Vui lòng nhập lý do khóa tài khoản (bắt buộc theo AS01 Mục 3.13).');
+      setLockError('Vui lòng nhập lý do khóa tài khoản.');
       return;
     }
     setLockError('');
@@ -217,44 +215,32 @@ export const UserManagementForm: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-1.5">
-            UserManagementForm — UC 2.13
-          </span>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">
-            Quản lý tài khoản người dùng
+          <h1 className="font-editorial text-2xl font-semibold text-[#202722]">
+            Quản lý người dùng
           </h1>
+          <p className="text-sm text-[#606B65] mt-1">
+            Tra cứu tài khoản, phân vai trò và kiểm soát trạng thái hoạt động trên hệ thống.
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-              usingRealApi
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'bg-slate-100 text-slate-600 border border-slate-200'
-            }`}
+        {usingRealApi && (
+          <button
+            type="button"
+            onClick={() => void loadAccounts()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#202722] cursor-pointer disabled:opacity-50"
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            {usingRealApi ? 'API thật (Optimistic Lock @Version)' : 'Chế độ Demo cục bộ'}
-          </span>
-          {usingRealApi && (
-            <button
-              type="button"
-              onClick={() => void loadAccounts()}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Tải lại
-            </button>
-          )}
-        </div>
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Làm mới
+          </button>
+        )}
       </div>
 
       {pageNotice && (
         <div
           role="status"
-          className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-2"
+          className="p-3.5 rounded-lg bg-[#EDF6F1] border border-[#CBE3D6] text-xs text-[#1E6F4E] flex items-center justify-between gap-2"
         >
           <span className="inline-flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -263,7 +249,8 @@ export const UserManagementForm: React.FC = () => {
           <button
             type="button"
             onClick={() => setPageNotice('')}
-            className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+            aria-label="Đóng thông báo"
+            className="text-[#1E6F4E] hover:opacity-75 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -273,7 +260,7 @@ export const UserManagementForm: React.FC = () => {
       {pageError && (
         <div
           role="alert"
-          className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-2"
+          className="p-3.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-xs text-[#A62C2B] flex items-center justify-between gap-2"
         >
           <span className="inline-flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -282,30 +269,30 @@ export const UserManagementForm: React.FC = () => {
           <button
             type="button"
             onClick={() => void loadAccounts()}
-            className="underline font-semibold cursor-pointer"
+            className="underline font-medium cursor-pointer"
           >
             Tải lại
           </button>
         </div>
       )}
 
-      {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-12 gap-3">
+      {/* Filter Toolbar */}
+      <div className="bg-white rounded-xl border border-[#E5E7E2] p-4 grid grid-cols-1 md:grid-cols-12 gap-3">
         <div className="md:col-span-6 relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#606B65] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Tìm theo tên, username, email, SĐT..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm"
+            placeholder="Tìm theo họ tên, tên đăng nhập, email hoặc SĐT..."
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
           />
         </div>
         <div className="md:col-span-3">
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+            className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
           >
             <option value="ALL">Tất cả vai trò</option>
             {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
@@ -319,7 +306,7 @@ export const UserManagementForm: React.FC = () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+            className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
           >
             <option value="ALL">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang hoạt động</option>
@@ -329,72 +316,70 @@ export const UserManagementForm: React.FC = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border border-[#E5E7E2] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-                <th className="py-3.5 px-4">Người dùng</th>
-                <th className="py-3.5 px-4">Liên hệ</th>
-                <th className="py-3.5 px-4">Vai trò</th>
-                <th className="py-3.5 px-4">Trạng thái</th>
-                <th className="py-3.5 px-4 text-right">Thao tác</th>
+              <tr className="bg-[#FAF9F6] border-b border-[#E5E7E2] text-xs font-medium text-[#606B65]">
+                <th className="py-3 px-4">Người dùng</th>
+                <th className="py-3 px-4">Liên hệ</th>
+                <th className="py-3 px-4">Vai trò</th>
+                <th className="py-3 px-4">Trạng thái</th>
+                <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E5E7E2]">
               {loading && filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-sm text-slate-500">
+                  <td colSpan={5} className="py-12 text-center text-sm text-[#606B65]">
                     <span className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#174A3A]" />
                       Đang tải danh sách tài khoản...
                     </span>
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-sm text-slate-500">
-                    Không tìm thấy tài khoản người dùng nào phù hợp với điều kiện lọc.
+                  <td colSpan={5} className="py-12 text-center text-sm text-[#606B65]">
+                    Không tìm thấy tài khoản người dùng nào phù hợp.
                   </td>
                 </tr>
               ) : (
                 filtered.map((acc) => {
                   const isSelf = currentUser?.accountId === acc.accountId;
                   return (
-                    <tr key={acc.accountId} className="hover:bg-slate-50/70">
+                    <tr key={acc.accountId} className="hover:bg-[#FAF9F6] transition-colors">
                       <td className="py-3.5 px-4">
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-medium text-[#202722]">
                           {acc.fullName}{' '}
                           {isSelf && (
-                            <span className="ml-1 px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 text-[10px] font-semibold">
-                              Đang đăng nhập
+                            <span className="ml-1.5 px-2 py-0.5 rounded-md bg-[#EDF4F1] text-[#174A3A] text-[11px] font-medium">
+                              Bạn
                             </span>
                           )}
                         </p>
-                        <p className="text-xs font-mono text-slate-500 tabular-nums">
-                          @{acc.username} • v{acc.version}
-                        </p>
+                        <p className="text-xs font-mono text-[#606B65] mt-0.5">@{acc.username}</p>
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600">
-                        <p>{acc.email}</p>
-                        <p className="text-slate-500 tabular-nums">{acc.phoneNumber || '—'}</p>
+                      <td className="py-3.5 px-4 text-xs text-[#606B65]">
+                        <p className="text-[#202722]">{acc.email}</p>
+                        <p className="tabular-nums mt-0.5">{acc.phoneNumber || '—'}</p>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">
+                        <span className="px-2.5 py-1 rounded-md bg-[#F3F2EC] text-[#202722] text-xs font-medium">
                           {ROLE_LABELS[acc.role]}
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
                         <StatusBadge status={acc.status} />
                         {acc.lockReason && (
-                          <p className="text-[11px] text-red-600 mt-1 max-w-xs">{acc.lockReason}</p>
+                          <p className="text-xs text-[#A62C2B] mt-1 max-w-xs">{acc.lockReason}</p>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
                         <button
                           type="button"
                           onClick={() => void handleOpenDetail(acc)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#202722] cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           Chi tiết
@@ -402,7 +387,7 @@ export const UserManagementForm: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleOpenEdit(acc)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-primary-50 hover:text-primary-700 text-xs font-semibold text-slate-700 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-white hover:bg-[#EDF4F1] hover:text-[#174A3A] text-xs font-medium text-[#202722] cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           Sửa
@@ -412,7 +397,7 @@ export const UserManagementForm: React.FC = () => {
                           disabled={isSelf && acc.status !== 'LOCKED'}
                           title={
                             isSelf && acc.status !== 'LOCKED'
-                              ? 'Không thể tự khóa tài khoản Quản trị viên đang đăng nhập'
+                              ? 'Không thể tự khóa tài khoản đang đăng nhập'
                               : undefined
                           }
                           onClick={() => {
@@ -424,10 +409,10 @@ export const UserManagementForm: React.FC = () => {
                               setLockError('');
                             }
                           }}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed border ${
                             acc.status === 'LOCKED'
-                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                              : 'bg-red-50 text-red-700 hover:bg-red-100'
+                              ? 'bg-[#EDF6F1] border-[#CBE3D6] text-[#1E6F4E] hover:bg-[#DDF0E6]'
+                              : 'bg-[#FBF1F1] border-[#E8C8C8] text-[#A62C2B] hover:bg-[#F5E0E0]'
                           }`}
                         >
                           {acc.status === 'LOCKED' ? (
@@ -453,110 +438,102 @@ export const UserManagementForm: React.FC = () => {
       {/* Detail Modal */}
       {viewingDetail && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#202722]/45 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-[#E5E7E2] overflow-hidden">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-semibold text-primary-700">UC 2.13 — Hồ sơ tài khoản</p>
-                <h2 className="font-heading text-base font-bold text-slate-900">
-                  {viewingDetail.fullName} (@{viewingDetail.username})
+                <p className="text-xs text-[#606B65]">Hồ sơ tài khoản</p>
+                <h2 className="font-editorial text-lg font-semibold text-[#202722]">
+                  {viewingDetail.fullName}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setViewingDetail(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Đóng"
+                className="p-1.5 rounded-md text-[#606B65] hover:bg-[#ECEEE9] hover:text-[#202722] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-6 space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-6 space-y-4 text-xs">
+              <dl className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-slate-500">Mã tài khoản</p>
-                  <p className="font-mono font-semibold text-slate-800">{viewingDetail.accountId}</p>
+                  <dt className="text-[#606B65]">Mã tài khoản</dt>
+                  <dd className="font-mono font-medium text-[#202722] mt-0.5">{viewingDetail.accountId}</dd>
                 </div>
                 <div>
-                  <p className="text-slate-500">Phiên bản (@Version)</p>
-                  <p className="font-mono font-semibold text-slate-800 tabular-nums">
-                    v{viewingDetail.version}
-                  </p>
+                  <dt className="text-[#606B65]">Tên đăng nhập</dt>
+                  <dd className="font-mono font-medium text-[#202722] mt-0.5">@{viewingDetail.username}</dd>
                 </div>
                 <div>
-                  <p className="text-slate-500">Vai trò</p>
-                  <p className="font-semibold text-slate-800">{ROLE_LABELS[viewingDetail.role]}</p>
+                  <dt className="text-[#606B65]">Vai trò</dt>
+                  <dd className="font-medium text-[#202722] mt-0.5">{ROLE_LABELS[viewingDetail.role]}</dd>
                 </div>
                 <div>
-                  <p className="text-slate-500">Trạng thái</p>
-                  <StatusBadge status={viewingDetail.status} />
+                  <dt className="text-[#606B65]">Trạng thái</dt>
+                  <dd className="mt-0.5">
+                    <StatusBadge status={viewingDetail.status} />
+                  </dd>
                 </div>
                 <div className="col-span-2">
-                  <p className="text-slate-500">Email</p>
-                  <p className="font-semibold text-slate-800">{viewingDetail.email}</p>
+                  <dt className="text-[#606B65]">Email</dt>
+                  <dd className="font-medium text-[#202722] mt-0.5">{viewingDetail.email}</dd>
                 </div>
                 <div className="col-span-2">
-                  <p className="text-slate-500">Số điện thoại</p>
-                  <p className="font-semibold text-slate-800 tabular-nums">
+                  <dt className="text-[#606B65]">Số điện thoại</dt>
+                  <dd className="font-medium text-[#202722] tabular-nums mt-0.5">
                     {viewingDetail.phoneNumber || 'Chưa cập nhật'}
-                  </p>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
               {viewingDetail.role === 'VOLUNTEER' && (
-                <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
-                  <p className="font-semibold text-primary-800 uppercase">Hồ sơ Tình nguyện viên</p>
+                <div className="pt-3 border-t border-[#E5E7E2] space-y-1.5">
+                  <p className="font-medium text-[#174A3A]">Thông tin Tình nguyện viên</p>
                   <p>
-                    <span className="text-slate-500">Kỹ năng:</span>{' '}
-                    <span className="font-medium text-slate-800">
-                      {viewingDetail.skills || 'Chưa cập nhật'}
-                    </span>
+                    <span className="text-[#606B65]">Kỹ năng:</span>{' '}
+                    <span className="text-[#202722]">{viewingDetail.skills || 'Chưa cập nhật'}</span>
                   </p>
                   <p>
-                    <span className="text-slate-500">Thời gian rảnh:</span>{' '}
-                    <span className="font-medium text-slate-800">
-                      {viewingDetail.availability || 'Chưa cập nhật'}
-                    </span>
+                    <span className="text-[#606B65]">Thời gian rảnh:</span>{' '}
+                    <span className="text-[#202722]">{viewingDetail.availability || 'Chưa cập nhật'}</span>
                   </p>
                 </div>
               )}
 
               {viewingDetail.role === 'BENEFICIARY' && (
-                <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
-                  <p className="font-semibold text-primary-800 uppercase">Hồ sơ Người thụ hưởng</p>
+                <div className="pt-3 border-t border-[#E5E7E2] space-y-1.5">
+                  <p className="font-medium text-[#174A3A]">Thông tin Người thụ hưởng</p>
                   <p>
-                    <span className="text-slate-500">Địa chỉ:</span>{' '}
-                    <span className="font-medium text-slate-800">
-                      {viewingDetail.address || 'Chưa cập nhật'}
-                    </span>
+                    <span className="text-[#606B65]">Địa chỉ:</span>{' '}
+                    <span className="text-[#202722]">{viewingDetail.address || 'Chưa cập nhật'}</span>
                   </p>
                   <p>
-                    <span className="text-slate-500">Hoàn cảnh:</span>{' '}
-                    <span className="font-medium text-slate-800">
-                      {viewingDetail.circumstanceSummary || 'Chưa cập nhật'}
-                    </span>
+                    <span className="text-[#606B65]">Hoàn cảnh:</span>{' '}
+                    <span className="text-[#202722]">{viewingDetail.circumstanceSummary || 'Chưa cập nhật'}</span>
                   </p>
                 </div>
               )}
 
               {viewingDetail.lockReason && (
-                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
-                  <p className="font-semibold mb-0.5">Lý do khóa:</p>
+                <div className="p-3 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-[#A62C2B]">
+                  <p className="font-medium mb-0.5">Lý do khóa:</p>
                   <p>{viewingDetail.lockReason}</p>
                 </div>
               )}
-
-              <div className="flex justify-end pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setViewingDetail(null)}
-                  className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
-                >
-                  Đóng
-                </button>
-              </div>
+            </div>
+            <div className="px-6 py-3.5 bg-[#FAF9F6] border-t border-[#E5E7E2] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setViewingDetail(null)}
+                className="px-4 py-2 rounded-lg bg-[#174A3A] hover:bg-[#10382C] text-white text-xs font-medium cursor-pointer"
+              >
+                Đóng
+              </button>
             </div>
           </div>
         </div>
@@ -573,17 +550,17 @@ export const UserManagementForm: React.FC = () => {
 
       {lockingTarget && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#202722]/45 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="lock-user-title"
         >
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 bg-red-50 border-b border-red-100 flex items-center justify-between">
+          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-[#E5E7E2] overflow-hidden">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-semibold text-red-700">UC 2.13 — Khóa tài khoản người dùng</p>
-                <h2 id="lock-user-title" className="font-heading text-base font-bold text-red-900">
-                  Khóa tài khoản @{lockingTarget.username}
+                <p className="text-xs text-[#A62C2B] font-medium">Khóa tài khoản người dùng</p>
+                <h2 id="lock-user-title" className="font-editorial text-lg font-semibold text-[#202722]">
+                  @{lockingTarget.username}
                 </h2>
               </div>
               <button
@@ -591,24 +568,24 @@ export const UserManagementForm: React.FC = () => {
                 onClick={() => setLockingTarget(null)}
                 disabled={lockSubmitting}
                 aria-label="Đóng"
-                className="p-1 text-red-500 hover:text-red-800 cursor-pointer"
+                className="p-1.5 rounded-md text-[#606B65] hover:bg-[#ECEEE9] hover:text-[#202722] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleConfirmLock} className="p-6 space-y-4">
               {lockError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2"
+                  className="p-3 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-xs text-[#A62C2B] flex items-center gap-2"
                 >
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{lockError}</span>
                 </div>
               )}
               <div>
-                <label htmlFor="lock-reason-input" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Lý do khóa tài khoản *
+                <label htmlFor="lock-reason-input" className="block text-xs font-medium text-[#202722] mb-1.5">
+                  Lý do khóa tài khoản <span className="text-[#A62C2B]">*</span>
                 </label>
                 <textarea
                   id="lock-reason-input"
@@ -619,28 +596,24 @@ export const UserManagementForm: React.FC = () => {
                     if (lockError) setLockError('');
                   }}
                   placeholder="Nhập lý do cụ thể (VD: Vi phạm quy định cộng đồng, nghi ngờ gian lận)..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-200"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7E2] text-sm text-[#202722] focus:outline-none focus:border-[#A62C2B]"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#E5E7E2]">
                 <button
                   type="button"
                   onClick={() => setLockingTarget(null)}
                   disabled={lockSubmitting}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="px-4 py-2 rounded-lg border border-[#E5E7E2] bg-white text-xs font-medium text-[#202722] hover:bg-[#FAF9F6] cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={lockSubmitting}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#A62C2B] hover:bg-[#8C2322] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
                 >
-                  {lockSubmitting ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5" />
-                  )}
+                  {lockSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
                   Xác nhận khóa
                 </button>
               </div>

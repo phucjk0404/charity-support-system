@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, Heart, RefreshCw, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
+import { Eye, Heart, RefreshCw, AlertCircle, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { formatDateTime, formatVND } from '../../utils/format';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -13,7 +13,6 @@ import {
   isDonationBackendUnreachable,
 } from '../../api/donation.api';
 
-/** DonationHistoryForm — Presentation Form (UC 2.6: Xem lịch sử quyên góp) */
 export const DonationHistoryForm: React.FC = () => {
   const { currentUser, donations: demoDonations, campaigns, completePaymentCallback, pushToast } = useAppStore();
   const [selected, setSelected] = useState<DonationDetailDTO | null>(null);
@@ -66,6 +65,8 @@ export const DonationHistoryForm: React.FC = () => {
     .filter((d) => d.confirmed)
     .reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
+  const pendingRetryCount = myDonations.filter((d) => d.paymentStatus === 'PENDING_RETRY').length;
+
   const handleOpenDetail = async (item: DonationDetailDTO) => {
     if (!usingRealApi) {
       setSelected(item);
@@ -108,86 +109,76 @@ export const DonationHistoryForm: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-1.5">
-            DonationHistoryForm — UC 2.6
-          </span>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">Lịch sử quyên góp của bạn</h1>
+          <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#202722]">
+            Lịch sử đóng góp của bạn
+          </h1>
+          <p className="text-sm text-[#606B65] mt-1">
+            Theo dõi tất cả khoản đóng góp và tải biên nhận điện tử cho từng giao dịch.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-              usingRealApi
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'bg-slate-100 text-slate-600 border border-slate-200'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            {usingRealApi ? 'API thật' : 'Chế độ Demo'}
-          </span>
-          <Link
-            to="/donor/donate"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cta-500 hover:bg-cta-600 text-white text-sm font-semibold transition-colors"
-          >
-            <Heart className="w-4 h-4" />
-            Quyên góp thêm
-          </Link>
-        </div>
+        <Link
+          to="/donor/donate"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#C65D32] hover:bg-[#A94B25] text-white text-sm font-medium transition-colors"
+        >
+          <Heart className="w-4 h-4" />
+          Quyên góp thêm
+        </Link>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2"
+          className="p-3.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-sm text-[#A62C2B] flex items-center gap-2"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* KPI Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs text-slate-500 font-medium">Tổng tiền đã xác nhận</p>
-          <p className="font-heading text-xl font-bold text-primary-900 mt-1 tabular-nums">
+      {/* Summary Strip */}
+      <div className="bg-white rounded-xl border border-[#E5E7E2] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E7E2]">
+        <div className="p-5">
+          <p className="text-xs text-[#606B65]">Tổng tiền đã xác nhận</p>
+          <p className="font-editorial text-2xl font-semibold text-[#174A3A] mt-1 tabular-nums">
             {formatVND(totalConfirmed)}
           </p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs text-slate-500 font-medium">Số lượt hiển thị</p>
-          <p className="font-heading text-xl font-bold text-slate-900 mt-1 tabular-nums">
+        <div className="p-5">
+          <p className="text-xs text-[#606B65]">Số lượt hiển thị</p>
+          <p className="font-editorial text-2xl font-semibold text-[#202722] mt-1 tabular-nums">
             {myDonations.length} giao dịch
           </p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs text-slate-500 font-medium">Giao dịch chờ đối soát (PENDING_RETRY)</p>
-          <p className="font-heading text-xl font-bold text-amber-600 mt-1 tabular-nums">
-            {myDonations.filter((d) => d.paymentStatus === 'PENDING_RETRY').length}
+        <div className="p-5">
+          <p className="text-xs text-[#606B65]">Đang chờ đối soát</p>
+          <p className="font-editorial text-2xl font-semibold text-[#9A5B13] mt-1 tabular-nums">
+            {pendingRetryCount}
           </p>
         </div>
       </div>
 
-      {/* Filter bar (AS01 3.6.3: default confirmed only) */}
+      {/* Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold">
+        <div className="inline-flex rounded-lg border border-[#E5E7E2] bg-white p-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => setIncludeUnconfirmed(false)}
-            className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
-              !includeUnconfirmed ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+            className={`px-3.5 py-1.5 rounded-md cursor-pointer transition-colors ${
+              !includeUnconfirmed ? 'bg-[#174A3A] text-white' : 'text-[#606B65] hover:text-[#202722]'
             }`}
           >
-            Đã xác nhận thành công (mặc định)
+            Đã xác nhận
           </button>
           <button
             type="button"
             onClick={() => setIncludeUnconfirmed(true)}
-            className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
-              includeUnconfirmed ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+            className={`px-3.5 py-1.5 rounded-md cursor-pointer transition-colors ${
+              includeUnconfirmed ? 'bg-[#174A3A] text-white' : 'text-[#606B65] hover:text-[#202722]'
             }`}
           >
-            Tất cả (gồm chờ đối soát / thất bại)
+            Tất cả giao dịch
           </button>
         </div>
         {usingRealApi && (
@@ -195,20 +186,20 @@ export const DonationHistoryForm: React.FC = () => {
             type="button"
             onClick={() => void loadHistory()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E5E7E2] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#202722] cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Tải lại
+            Làm mới
           </button>
         )}
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* Ledger Table */}
+      <div className="bg-white rounded-xl border border-[#E5E7E2] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+              <tr className="bg-[#FAF9F6] border-b border-[#E5E7E2] text-xs font-medium text-[#606B65]">
                 <th className="py-3.5 px-4">Mã giao dịch</th>
                 <th className="py-3.5 px-4">Chiến dịch</th>
                 <th className="py-3.5 px-4 text-right">Số tiền</th>
@@ -217,40 +208,40 @@ export const DonationHistoryForm: React.FC = () => {
                 <th className="py-3.5 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E5E7E2]">
               {loading && myDonations.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="py-12 text-center text-sm text-[#606B65]">
                     <span className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Đang tải lịch sử quyên góp...
+                      <Loader2 className="w-4 h-4 animate-spin text-[#174A3A]" />
+                      Đang tải lịch sử đóng góp...
                     </span>
                   </td>
                 </tr>
               ) : myDonations.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-slate-500">
-                    Bạn chưa có khoản quyên góp nào phù hợp với bộ lọc hiện tại.
+                  <td colSpan={6} className="py-12 text-center text-sm text-[#606B65]">
+                    Bạn chưa có khoản đóng góp nào phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
               ) : (
                 myDonations.map((d) => {
                   const camp = campaigns.find((c) => c.campaignId === d.campaignId);
                   return (
-                    <tr key={d.donationId} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4 font-mono text-xs font-semibold text-slate-800">
+                    <tr key={d.donationId} className="hover:bg-[#FAF9F6] transition-colors">
+                      <td className="py-3.5 px-4 font-mono text-xs font-medium text-[#202722]">
                         {d.transactionId}
                       </td>
                       <td className="py-3.5 px-4">
-                        <p className="font-medium text-slate-900 line-clamp-1">
+                        <p className="font-medium text-[#202722] line-clamp-1">
                           {d.campaignName || camp?.campaignName || d.campaignId}
                         </p>
-                        {d.message && <p className="text-xs text-slate-500 line-clamp-1">{d.message}</p>}
+                        {d.message && <p className="text-xs text-[#606B65] line-clamp-1 mt-0.5">{d.message}</p>}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-bold text-primary-900 tabular-nums">
+                      <td className="py-3.5 px-4 text-right font-semibold text-[#174A3A] tabular-nums whitespace-nowrap">
                         {formatVND(d.amount)}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-xs text-[#606B65] whitespace-nowrap tabular-nums">
                         {formatDateTime(d.donatedAt)}
                       </td>
                       <td className="py-3.5 px-4">
@@ -262,7 +253,7 @@ export const DonationHistoryForm: React.FC = () => {
                             type="button"
                             disabled={retryingTxnId === d.transactionId}
                             onClick={() => void handleRetryReconcile(d)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E8D5BA] bg-[#FBF5EC] text-[#9A5B13] hover:bg-[#F5E9D6] text-xs font-medium cursor-pointer disabled:opacity-60"
                           >
                             <RefreshCw
                               className={`w-3.5 h-3.5 ${retryingTxnId === d.transactionId ? 'animate-spin' : ''}`}
@@ -273,10 +264,10 @@ export const DonationHistoryForm: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleOpenDetail(d)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-primary-50 hover:text-primary-700 text-xs font-semibold text-slate-700 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-white hover:bg-[#EDF4F1] hover:text-[#174A3A] text-xs font-medium text-[#202722] cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          Chứng từ
+                          Biên nhận
                         </button>
                       </td>
                     </tr>

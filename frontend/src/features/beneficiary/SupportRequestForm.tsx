@@ -31,7 +31,6 @@ function validateEvidenceClient(urlOrName: string): string | null {
   return null;
 }
 
-/** SupportRequestForm — Presentation Form (UC 2.10: Đăng ký nhận hỗ trợ) */
 export const SupportRequestForm: React.FC = () => {
   const { campaigns: demoCampaigns, submitSupportRequest, pushToast } = useAppStore();
   const [searchParams] = useSearchParams();
@@ -111,7 +110,7 @@ export const SupportRequestForm: React.FC = () => {
         if (res.success) {
           pushToast({
             type: 'success',
-            title: 'Đã nộp hồ sơ đề nghị hỗ trợ thành công',
+            title: 'Đã gửi hồ sơ đề nghị hỗ trợ',
             description: res.data?.requestId ? `Mã hồ sơ: ${res.data.requestId}` : undefined,
           });
           navigate('/beneficiary/requests');
@@ -142,50 +141,37 @@ export const SupportRequestForm: React.FC = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-1.5">
-            SupportRequestForm — UC 2.10
-          </span>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">Lập hồ sơ đăng ký nhận hỗ trợ</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Vui lòng cung cấp chi tiết hoàn cảnh, mức hỗ trợ đề nghị và tài liệu minh chứng để Quản trị viên thẩm định.
-          </p>
-        </div>
-        <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-            usingRealApi
-              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              : 'bg-slate-100 text-slate-600 border border-slate-200'
-          }`}
-        >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          {usingRealApi ? 'API thật' : 'Chế độ Demo'}
-        </span>
+    <div className="max-w-2xl mx-auto space-y-6">
+      <div>
+        <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#202722]">
+          Gửi hồ sơ đề nghị hỗ trợ
+        </h1>
+        <p className="text-sm sm:text-base text-[#606B65] mt-1.5 leading-relaxed">
+          Mọi thông tin cá nhân và giấy tờ minh chứng của bạn được bảo mật và chỉ sử dụng cho mục đích thẩm định hỗ trợ.
+        </p>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2"
+          className="p-3.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-sm text-[#A62C2B] flex items-center gap-2.5"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-[#E5E7E2] p-6 space-y-5">
         <div>
-          <label htmlFor="sr-camp" className="block text-sm font-semibold text-slate-700 mb-1.5">
-            Chọn chiến dịch nhận hỗ trợ *
+          <label htmlFor="sr-camp" className="block text-sm font-medium text-[#202722] mb-1.5">
+            Chiến dịch tiếp nhận hỗ trợ <span className="text-[#A62C2B]">*</span>
           </label>
           <select
             id="sr-camp"
             required
             value={campaignId}
             onChange={(e) => setCampaignId(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
           >
             {openCampaigns.length === 0 ? (
               <option value="">Hiện không có chiến dịch nào đang mở tiếp nhận hồ sơ</option>
@@ -200,8 +186,8 @@ export const SupportRequestForm: React.FC = () => {
         </div>
 
         <div>
-          <label htmlFor="sr-amount" className="block text-sm font-semibold text-slate-700 mb-1">
-            Mức hỗ trợ đề nghị (VND) *
+          <label htmlFor="sr-amount" className="block text-sm font-medium text-[#202722] mb-1.5">
+            Mức hỗ trợ đề nghị (VND) <span className="text-[#A62C2B]">*</span>
           </label>
           <input
             id="sr-amount"
@@ -211,14 +197,16 @@ export const SupportRequestForm: React.FC = () => {
             required
             value={requestedAmount}
             onChange={(e) => setRequestedAmount(Number(e.target.value))}
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-base font-bold text-primary-900 tabular-nums"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-base font-semibold text-[#202722] tabular-nums focus:outline-none focus:border-[#174A3A]"
           />
-          <p className="text-xs text-slate-500 mt-1 tabular-nums">Số tiền hiển thị: {formatVND(requestedAmount)}</p>
+          <p className="text-xs text-[#606B65] mt-1 tabular-nums">
+            Giá trị tương đương: <strong className="text-[#174A3A]">{formatVND(requestedAmount)}</strong>
+          </p>
         </div>
 
         <div>
-          <label htmlFor="sr-detail" className="block text-sm font-semibold text-slate-700 mb-1">
-            Chi tiết hoàn cảnh khó khăn *
+          <label htmlFor="sr-detail" className="block text-sm font-medium text-[#202722] mb-1.5">
+            Trình bày hoàn cảnh hiện tại <span className="text-[#A62C2B]">*</span>
           </label>
           <textarea
             id="sr-detail"
@@ -226,35 +214,42 @@ export const SupportRequestForm: React.FC = () => {
             required
             value={circumstanceDetail}
             onChange={(e) => setCircumstanceDetail(e.target.value)}
-            placeholder="Trình bày cụ thể hoàn cảnh gia đình, khó khăn gặp phải và mục đích sử dụng khoản hỗ trợ..."
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+            placeholder="Mô tả hoàn cảnh gia đình, khó khăn đang gặp phải và nhu cầu sử dụng khoản hỗ trợ..."
+            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
           />
         </div>
 
         <div>
-          <label htmlFor="sr-doc" className="block text-sm font-semibold text-slate-700 mb-1">
-            Tài liệu minh chứng (giấy xác nhận địa phương / bệnh án / ảnh hiện trường)
+          <label htmlFor="sr-doc" className="block text-sm font-medium text-[#202722] mb-1.5">
+            Tài liệu minh chứng <span className="text-[#A62C2B]">*</span>
           </label>
           <div className="relative">
-            <Paperclip className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Paperclip className="w-4 h-4 text-[#606B65] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="sr-doc"
               type="text"
               required
               value={evidenceDocumentUrl}
               onChange={(e) => setEvidenceDocumentUrl(e.target.value)}
-              className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
+              className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
             />
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Định dạng hợp lệ: JPG, JPEG, PNG, WEBP hoặc PDF (dung lượng tối đa 5 MB).
+          <p className="text-xs text-[#606B65] mt-1.5">
+            Giấy xác nhận địa phương, bệnh án hoặc ảnh hiện trường. Hỗ trợ định dạng JPG, PNG, WEBP, PDF (tối đa 5 MB).
           </p>
+        </div>
+
+        <div className="pt-2 border-t border-[#E5E7E2] flex items-start gap-2.5 text-xs text-[#606B65] leading-relaxed">
+          <ShieldCheck className="w-4 h-4 text-[#174A3A] shrink-0 mt-0.5" />
+          <span>
+            Ban thẩm định sẽ xem xét hồ sơ trong thời gian sớm nhất và thông báo kết quả trực tiếp tại mục Hồ sơ đã gửi.
+          </span>
         </div>
 
         <button
           type="submit"
           disabled={submitting || !campaignId}
-          className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-[#174A3A] hover:bg-[#10382C] disabled:opacity-60 text-white font-medium text-sm transition-colors cursor-pointer"
         >
           {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <LifeBuoy className="w-4 h-4" />}
           Nộp hồ sơ đề nghị hỗ trợ

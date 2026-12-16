@@ -23,7 +23,6 @@ function isFinderCell(r: number, c: number, n: number): boolean | null {
   const inBottomLeft = r >= n - 7 && c < 7;
 
   if (!inTopLeft && !inTopRight && !inBottomLeft) {
-    // Separator quiet ring around finder patterns
     if (
       (r === 7 && (c <= 7 || c >= n - 8)) ||
       (c === 7 && (r <= 7 || r >= n - 8)) ||
@@ -54,16 +53,12 @@ function isAlignmentCell(r: number, c: number, n: number): boolean | null {
 }
 
 const METHOD_ACCENT: Record<PaymentMethod, { label: string; color: string; bg: string }> = {
-  VIETQR: { label: 'VietQR', color: '#0891B2', bg: '#ECFEFF' },
-  VNPAY: { label: 'VNPAY', color: '#0369A1', bg: '#F0F9FF' },
-  MOMO: { label: 'MoMo', color: '#BE185D', bg: '#FDF2F8' },
+  VIETQR: { label: 'VietQR', color: '#174A3A', bg: '#EDF4F1' },
+  VNPAY: { label: 'VNPAY', color: '#1D4E6E', bg: '#EFF5F9' },
+  MOMO: { label: 'MoMo', color: '#9D2258', bg: '#FBF1F5' },
 };
 
-/**
- * PaymentQrCode — Sinh mã QR SVG sắc nét theo mã giao dịch & số tiền (không phụ thuộc mạng ngoài,
- * sẵn sàng thay bằng chuỗi EMVCo/VietQR thật trả về từ IPaymentSystem.sendPaymentRequest).
- */
-export const PaymentQrCode: React.FC<PaymentQrCodeProps> = ({ value, method, size = 216 }) => {
+export const PaymentQrCode: React.FC<PaymentQrCodeProps> = ({ value, method, size = 212 }) => {
   const modules = 29;
   const accent = METHOD_ACCENT[method];
 
@@ -80,7 +75,6 @@ export const PaymentQrCode: React.FC<PaymentQrCodeProps> = ({ value, method, siz
 
     for (let r = 0; r < modules; r++) {
       for (let c = 0; c < modules; c++) {
-        // Reserve center badge area
         if (r >= midStart && r <= midEnd && c >= midStart && c <= midEnd) continue;
 
         const finder = isFinderCell(r, c, modules);
@@ -95,7 +89,6 @@ export const PaymentQrCode: React.FC<PaymentQrCodeProps> = ({ value, method, siz
           continue;
         }
 
-        // Timing patterns
         if (r === 6 || c === 6) {
           if ((r + c) % 2 === 0) rects.push({ r, c, isFinder: false });
           continue;
@@ -113,7 +106,7 @@ export const PaymentQrCode: React.FC<PaymentQrCodeProps> = ({ value, method, siz
   const viewSize = modules + quiet * 2;
 
   return (
-    <div className="inline-flex flex-col items-center p-3.5 bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+    <div className="inline-flex flex-col items-center p-4 bg-white rounded-xl border border-[#E5E7E2]">
       <div className="relative" style={{ width: size, height: size }}>
         <svg
           width={size}
@@ -121,7 +114,7 @@ export const PaymentQrCode: React.FC<PaymentQrCodeProps> = ({ value, method, siz
           viewBox={`0 0 ${viewSize} ${viewSize}`}
           role="img"
           aria-label={`Mã QR thanh toán ${accent.label} cho giao dịch ${value}`}
-          className="block rounded-lg"
+          className="block rounded-md"
         >
           <rect width={viewSize} height={viewSize} fill="#FFFFFF" />
           {cells.map(({ r, c, isFinder }) => (
@@ -131,19 +124,18 @@ export const PaymentQrCode: React.FC<PaymentQrCodeProps> = ({ value, method, siz
               y={r + quiet}
               width={1}
               height={1}
-              rx={0.18}
-              fill={isFinder ? accent.color : '#0F172A'}
+              rx={0.14}
+              fill={isFinder ? accent.color : '#202722'}
             />
           ))}
         </svg>
 
-        {/* Center Gateway Badge */}
         <div
           className="absolute inset-0 flex items-center justify-center pointer-events-none"
           aria-hidden="true"
         >
           <span
-            className="px-2 py-0.5 rounded-md text-[11px] font-heading font-extrabold border shadow-xs"
+            className="px-2 py-0.5 rounded text-[11px] font-semibold border"
             style={{
               backgroundColor: accent.bg,
               color: accent.color,
@@ -154,8 +146,8 @@ export const PaymentQrCode: React.FC<PaymentQrCodeProps> = ({ value, method, siz
           </span>
         </div>
       </div>
-      <span className="mt-2 text-[11px] font-semibold text-slate-600">
-        Quét bằng ứng dụng Ngân hàng / {accent.label}
+      <span className="mt-2.5 text-xs text-[#606B65]">
+        Quét bằng ứng dụng Ngân hàng hoặc {accent.label}
       </span>
     </div>
   );

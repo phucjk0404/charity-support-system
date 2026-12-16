@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Heart,
   ShieldCheck,
@@ -11,6 +11,7 @@ import {
   Check,
   AlertCircle,
   Loader2,
+  ArrowLeft,
 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { Campaign } from '../../types/domain';
@@ -27,12 +28,14 @@ import {
 const PAYMENT_METHODS: { id: PaymentMethod; title: string; icon: React.ReactNode }[] = [
   { id: 'VIETQR', title: 'VietQR Ngân hàng', icon: <QrCode className="w-4 h-4" /> },
   { id: 'VNPAY', title: 'VNPay-QR', icon: <CreditCard className="w-4 h-4" /> },
-  { id: 'MOMO', title: 'Ví MoMo QR', icon: <Smartphone className="w-4 h-4" /> },
+  { id: 'MOMO', title: 'Ví MoMo', icon: <Smartphone className="w-4 h-4" /> },
 ];
+
+const QUICK_AMOUNTS = [100000, 200000, 500000, 1000000];
 
 const SAMPLE_BANK: Record<PaymentMethod, { channel: string; accountNo: string; accountName: string }> = {
   VIETQR: {
-    channel: 'MB Bank — VietQR 24/7',
+    channel: 'MB Bank — Chuyển khoản nhanh 24/7',
     accountNo: '2026 8888 9999',
     accountName: 'QUY TU THIEN KET NOI YEU THUONG',
   },
@@ -42,13 +45,12 @@ const SAMPLE_BANK: Record<PaymentMethod, { channel: string; accountNo: string; a
     accountName: 'TO CHUC KET NOI YEU THUONG',
   },
   MOMO: {
-    channel: 'Ví MoMo Merchant',
+    channel: 'Ví MoMo Tổ chức',
     accountNo: '0901 112 233',
     accountName: 'QUY KET NOI YEU THUONG',
   },
 };
 
-/** DonationForm — Presentation Form (UC 2.5: Thực hiện quyên góp qua mã QR) */
 export const DonationForm: React.FC = () => {
   const { campaigns: demoCampaigns, initiateDonation, pushToast } = useAppStore();
   const [searchParams] = useSearchParams();
@@ -102,6 +104,11 @@ export const DonationForm: React.FC = () => {
   const transferNote = `UNGHO ${campaignId || 'CMP'}`;
   const sampleQrValue = `${method}|${bank.accountNo}|${transferNote}`;
 
+  const progressPct =
+    selectedCamp && selectedCamp.targetAmount > 0
+      ? Math.min(100, Math.round((selectedCamp.collectedAmount / selectedCamp.targetAmount) * 100))
+      : 0;
+
   const handleCopy = (label: string, text: string) => {
     navigator.clipboard?.writeText(text);
     setCopiedField(label);
@@ -140,7 +147,7 @@ export const DonationForm: React.FC = () => {
           idempotencyKeyRef.current = generateIdempotencyKey('DON');
           pushToast({
             type: 'success',
-            title: 'Đã khởi tạo phiên quyên góp QR',
+            title: 'Đã tạo mã giao dịch quyên góp',
             description: `Mã giao dịch: ${res.data.transactionId}`,
           });
           navigate(`/donor/payment/${res.data.transactionId}?method=${method}`, {
@@ -150,7 +157,7 @@ export const DonationForm: React.FC = () => {
         }
       } catch (err) {
         if (!isDonationBackendUnreachable(err)) {
-          setError(extractDonationApiError(err, 'Không thể khởi tạo phiên quyên góp.'));
+          setError(extractDonationApiError(err, 'Không thể khởi tạo giao dịch quyên góp.'));
           setSubmitting(false);
           return;
         }
@@ -159,7 +166,6 @@ export const DonationForm: React.FC = () => {
       }
     }
 
-    // Fallback offline/demo
     const don = initiateDonation(campaignId, parsedAmount || 0, message.trim());
     if (don) {
       navigate(`/donor/payment/${don.transactionId}?method=${method}`);
@@ -167,169 +173,107 @@ export const DonationForm: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-full bg-cta-50 text-cta-700 text-xs font-semibold mb-2">
-            DonationForm — UC 2.5
-          </span>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">Thực hiện quyên góp qua mã QR</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Chọn chiến dịch, quét mã QR bên dưới và nhập số tiền tùy tâm trực tiếp trên ứng dụng Ngân hàng / VNPay / MoMo.
-          </p>
-        </div>
-        <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-            usingRealApi
-              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              : 'bg-slate-100 text-slate-600 border border-slate-200'
-          }`}
+    <div className="max-w-5xl mx-auto space-y-6">
+      <div>
+        <Link
+          to={campaignId ? `/campaigns/${campaignId}` : '/campaigns'}
+          className="inline-flex items-center gap-1.5 text-sm text-[#606B65] hover:text-[#174A3A] mb-3 transition-colors"
         >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          {usingRealApi ? 'API thật + Idempotency-Key' : 'Chế độ Demo cục bộ'}
-        </span>
+          <ArrowLeft className="w-4 h-4" />
+          Quay lại danh sách chiến dịch
+        </Link>
+        <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#202722]">
+          Đóng góp cho chiến dịch
+        </h1>
+        <p className="text-sm sm:text-base text-[#606B65] mt-1.5 max-w-2xl">
+          Mọi khoản đóng góp đều được chuyển thẳng về tài khoản chuyên biệt của quỹ, không thu phí nền tảng và công khai sao kê theo từng chiến dịch.
+        </p>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2"
+          className="p-3.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-sm text-[#A62C2B] flex items-center gap-2.5"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Khối QR */}
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="bg-primary-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <QrCode className="w-5 h-5 text-cyan-300" />
-              <div>
-                <p className="font-heading text-sm font-bold">Mã QR Quyên Góp Trực Tuyến</p>
-                <p className="text-xs text-cyan-200">{bank.channel}</p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {PAYMENT_METHODS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setMethod(m.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    method === m.id
-                      ? 'bg-cta-500 text-white shadow-sm'
-                      : 'bg-primary-800 text-cyan-100 hover:bg-primary-700'
-                  }`}
-                >
-                  {m.icon}
-                  {m.title}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            <div className="md:col-span-5 flex flex-col items-center">
-              <PaymentQrCode value={sampleQrValue} method={method} size={208} />
-            </div>
-
-            <div className="md:col-span-7 space-y-3.5">
-              <div>
-                <label htmlFor="don-campaign" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Chiến dịch thụ hưởng *
-                </label>
-                <select
-                  id="don-campaign"
-                  required
-                  value={campaignId}
-                  onChange={(e) => {
-                    setCampaignId(e.target.value);
-                    idempotencyKeyRef.current = generateIdempotencyKey('DON');
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
-                >
-                  {openCampaigns.length === 0 ? (
-                    <option value="">Hiện không có chiến dịch nào đang mở quyên góp</option>
-                  ) : (
-                    openCampaigns.map((c) => (
-                      <option key={c.campaignId} value={c.campaignId}>
-                        {c.campaignName} ({c.location})
-                      </option>
-                    ))
-                  )}
-                </select>
-                {selectedCamp && (
-                  <p className="text-xs text-slate-500 mt-1 tabular-nums">
-                    Đã tiếp nhận:{' '}
-                    <strong className="text-primary-800">{formatVND(selectedCamp.collectedAmount)}</strong> /{' '}
-                    {formatVND(selectedCamp.targetAmount)}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                  <div className="min-w-0">
-                    <p className="text-slate-500">Số tài khoản / Mã nhận</p>
-                    <p className="font-mono font-bold text-slate-900 truncate">{bank.accountNo}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('số tài khoản', bank.accountNo.replace(/\s/g, ''))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-primary-50 text-primary-700 text-[11px] font-semibold cursor-pointer shrink-0"
-                  >
-                    {copiedField === 'số tài khoản' ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" /> Đã chép
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" /> Sao chép
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                  <p className="text-slate-500">Đơn vị thụ hưởng</p>
-                  <p className="font-semibold text-slate-900 mt-0.5">{bank.accountName}</p>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-primary-50/70 border border-primary-100">
-                  <div className="min-w-0">
-                    <p className="text-primary-800 font-semibold">Nội dung chuyển khoản</p>
-                    <p className="font-mono font-bold text-primary-950 truncate">{transferNote}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('nội dung chuyển khoản', transferNote)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-primary-200 hover:bg-primary-100 text-primary-800 text-[11px] font-semibold cursor-pointer shrink-0"
-                  >
-                    {copiedField === 'nội dung chuyển khoản' ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" /> Đã chép
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" /> Sao chép
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Số tiền dự kiến (tùy chọn) & Lời nhắn */}
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Donation Details */}
+        <section className="lg:col-span-7 bg-white rounded-xl border border-[#E5E7E2] p-6 space-y-5">
           <div>
-            <label htmlFor="don-amount" className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Số tiền quyên góp dự kiến (VND — tùy chọn, có thể để trống và nhập trên app ngân hàng)
+            <label htmlFor="don-campaign" className="block text-sm font-medium text-[#202722] mb-1.5">
+              Chiến dịch thụ hưởng <span className="text-[#A62C2B]">*</span>
             </label>
+            <select
+              id="don-campaign"
+              required
+              value={campaignId}
+              onChange={(e) => {
+                setCampaignId(e.target.value);
+                idempotencyKeyRef.current = generateIdempotencyKey('DON');
+              }}
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
+            >
+              {openCampaigns.length === 0 ? (
+                <option value="">Hiện không có chiến dịch nào đang mở quyên góp</option>
+              ) : (
+                openCampaigns.map((c) => (
+                  <option key={c.campaignId} value={c.campaignId}>
+                    {c.campaignName} ({c.location})
+                  </option>
+                ))
+              )}
+            </select>
+            {selectedCamp && (
+              <div className="mt-3 pt-3 border-t border-[#E5E7E2] space-y-2">
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="text-[#606B65]">Tiến độ hiện tại</span>
+                  <span className="tabular-nums text-[#202722]">
+                    <strong className="font-semibold text-[#174A3A]">
+                      {formatVND(selectedCamp.collectedAmount)}
+                    </strong>{' '}
+                    / {formatVND(selectedCamp.targetAmount)} ({progressPct}%)
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[#ECEEE9] overflow-hidden">
+                  <div
+                    className="h-full bg-[#174A3A] rounded-full transition-all"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="don-amount" className="block text-sm font-medium text-[#202722] mb-1.5">
+              Số tiền dự kiến đóng góp (VND)
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5">
+              {QUICK_AMOUNTS.map((amt) => {
+                const active = expectedAmount === String(amt);
+                return (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => {
+                      setExpectedAmount(active ? '' : String(amt));
+                      idempotencyKeyRef.current = generateIdempotencyKey('DON');
+                    }}
+                    className={`py-2 px-2.5 rounded-lg border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[#174A3A] bg-[#EDF4F1] text-[#174A3A]'
+                        : 'border-[#E5E7E2] bg-[#FAF9F6] text-[#202722] hover:border-[#C9DDD4]'
+                    }`}
+                  >
+                    {amt.toLocaleString('vi-VN')} đ
+                  </button>
+                );
+              })}
+            </div>
             <input
               id="don-amount"
               type="text"
@@ -339,14 +283,14 @@ export const DonationForm: React.FC = () => {
                 setExpectedAmount(e.target.value.replace(/[^\d]/g, ''));
                 idempotencyKeyRef.current = generateIdempotencyKey('DON');
               }}
-              placeholder="VD: 500.000 (hoặc để trống để tùy tâm trên app)"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-primary-900 tabular-nums focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+              placeholder="Nhập số tiền tùy tâm hoặc để trống để nhập trên ứng dụng ngân hàng"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-sm font-semibold text-[#202722] tabular-nums focus:outline-none focus:border-[#174A3A]"
             />
           </div>
 
           <div>
-            <label htmlFor="don-message" className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Lời nhắn yêu thương (tùy chọn)
+            <label htmlFor="don-message" className="block text-sm font-medium text-[#202722] mb-1.5">
+              Lời nhắn gửi tới chương trình <span className="text-[#606B65] font-normal">(không bắt buộc)</span>
             </label>
             <textarea
               id="don-message"
@@ -356,28 +300,110 @@ export const DonationForm: React.FC = () => {
                 setMessage(e.target.value);
                 idempotencyKeyRef.current = generateIdempotencyKey('DON');
               }}
-              placeholder="Gửi lời chúc tốt đẹp đến các hoàn cảnh khó khăn..."
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
+              placeholder="Gửi lời động viên đến bà con và các em nhỏ..."
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
             />
           </div>
 
-          <div className="p-3.5 rounded-xl bg-primary-50 border border-primary-100 flex items-start gap-2.5 text-xs text-primary-900">
-            <ShieldCheck className="w-4 h-4 text-primary-600 shrink-0 mt-0.5" />
+          <div className="pt-2 border-t border-[#E5E7E2] flex items-start gap-2.5 text-xs text-[#606B65] leading-relaxed">
+            <ShieldCheck className="w-4 h-4 text-[#174A3A] shrink-0 mt-0.5" />
             <span>
-              Sau khi khởi tạo phiên giao dịch qua <code>IPaymentSystem</code>, cổng thanh toán sẽ gửi Webhook có chữ ký <code>HMAC-SHA256</code> để đối soát ACID và cộng vào quỹ chiến dịch với khóa lạc quan <code>@Version</code>.
+              <strong className="text-[#202722] font-medium">0 đ phí nền tảng.</strong> 100% số tiền sau khi đối soát với ngân hàng được ghi nhận công khai vào sổ thu của chiến dịch và cấp chứng từ điện tử trong mục Lịch sử quyên góp.
             </span>
           </div>
 
           <button
             type="submit"
             disabled={submitting || !campaignId}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-cta-500 hover:bg-cta-600 disabled:opacity-60 text-white font-semibold text-sm transition-colors shadow-sm cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-lg bg-[#C65D32] hover:bg-[#A94B25] disabled:opacity-60 text-white font-medium text-sm transition-colors cursor-pointer"
           >
             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Heart className="w-4 h-4" />}
-            <span>Tạo mã QR giao dịch &amp; Tiến hành đối soát</span>
+            <span>Tạo mã QR giao dịch &amp; Tiếp tục</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </section>
+
+        {/* Right: Channel & Account Preview */}
+        <aside className="lg:col-span-5 bg-white rounded-xl border border-[#E5E7E2] p-6 space-y-5">
+          <div>
+            <p className="text-xs font-medium text-[#606B65] uppercase tracking-wide mb-2.5">
+              Phương thức chuyển khoản
+            </p>
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#F3F2EC] border border-[#E5E7E2]">
+              {PAYMENT_METHODS.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMethod(m.id)}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    method === m.id
+                      ? 'bg-white text-[#174A3A] shadow-xs border border-[#E5E7E2]'
+                      : 'text-[#606B65] hover:text-[#202722]'
+                  }`}
+                >
+                  {m.icon}
+                  <span className="truncate">{m.id === 'VIETQR' ? 'VietQR' : m.id === 'VNPAY' ? 'VNPay' : 'MoMo'}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-[#606B65] mt-2">{bank.channel}</p>
+          </div>
+
+          <div className="flex justify-center">
+            <PaymentQrCode value={sampleQrValue} method={method} size={184} />
+          </div>
+
+          <dl className="space-y-2.5 text-xs pt-2 border-t border-[#E5E7E2]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <dt className="text-[#606B65]">Số tài khoản tiếp nhận</dt>
+                <dd className="font-mono font-semibold text-[#202722] mt-0.5 truncate">{bank.accountNo}</dd>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy('số tài khoản', bank.accountNo.replace(/\s/g, ''))}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-[#FAF9F6] hover:bg-[#EDF4F1] text-[#174A3A] text-xs font-medium cursor-pointer shrink-0"
+              >
+                {copiedField === 'số tài khoản' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#1E6F4E]" /> Đã chép
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" /> Sao chép
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div>
+              <dt className="text-[#606B65]">Đơn vị thụ hưởng</dt>
+              <dd className="font-medium text-[#202722] mt-0.5">{bank.accountName}</dd>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-[#FAF9F6] border border-[#E5E7E2]">
+              <div className="min-w-0">
+                <dt className="text-[#606B65]">Nội dung chuyển khoản mẫu</dt>
+                <dd className="font-mono font-semibold text-[#174A3A] mt-0.5 truncate">{transferNote}</dd>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy('nội dung chuyển khoản', transferNote)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-white hover:bg-[#EDF4F1] text-[#174A3A] text-xs font-medium cursor-pointer shrink-0"
+              >
+                {copiedField === 'nội dung chuyển khoản' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#1E6F4E]" /> Đã chép
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" /> Sao chép
+                  </>
+                )}
+              </button>
+            </div>
+          </dl>
+        </aside>
       </form>
     </div>
   );

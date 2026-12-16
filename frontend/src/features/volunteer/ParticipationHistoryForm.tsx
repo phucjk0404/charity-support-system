@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckCircle2, MapPin, Eye, X, Calendar, Loader2, Database, AlertCircle } from 'lucide-react';
+import { Award, MapPin, Eye, X, Calendar, Loader2, AlertCircle } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import {
   extractApiErrorMessage,
@@ -10,7 +10,6 @@ import {
 import { formatDate, formatDateTime } from '../../utils/format';
 import { StatusBadge } from '../../components/StatusBadge';
 
-/** ParticipationHistoryForm — Presentation Form (UC 2.9: Xem lịch sử tham gia tình nguyện & chi tiết) */
 export const ParticipationHistoryForm: React.FC = () => {
   const { currentUser, volunteerParticipations, volunteerRegistrations, campaigns } = useAppStore();
   const useRealApi = hasRealBackendJwt();
@@ -74,76 +73,57 @@ export const ParticipationHistoryForm: React.FC = () => {
       const res = await volunteerApi.getParticipationDetail(part.participationId);
       if (res.data) setSelectedDetail(res.data);
     } catch {
-      // Giữ dữ liệu hiện có trong modal
+      // Keep current detail
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold mb-1.5">
-            ParticipationHistoryForm — UC 2.9
-          </span>
-          <h1 className="font-heading text-2xl font-bold text-primary-900">
-            Lịch sử tham gia hoạt động tình nguyện
-          </h1>
-        </div>
-        <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-            useRealApi
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-slate-100 text-slate-600 border-slate-200'
-          }`}
-        >
-          <Database className="w-3.5 h-3.5" />
-          {useRealApi ? 'Kết nối API thật' : 'Chế độ Demo UI'}
-        </span>
+      <div>
+        <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#202722]">
+          Lịch sử tham gia tình nguyện
+        </h1>
+        <p className="text-sm text-[#606B65] mt-1">
+          Tổng hợp các chương trình bạn đã được tiếp nhận và hoàn thành đồng hành.
+        </p>
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+        <div
+          role="alert"
+          className="p-3.5 rounded-lg bg-[#FBF1F1] border border-[#E8C8C8] text-sm text-[#A62C2B] flex items-center gap-2"
+        >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center">
-            <Award className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-medium">Tổng số chiến dịch tham gia</p>
-            <p className="font-heading text-2xl font-bold text-primary-900 tabular-nums">{items.length}</p>
-          </div>
+      <div className="bg-white rounded-xl border border-[#E5E7E2] grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E7E2] max-w-2xl">
+        <div className="p-5">
+          <p className="text-xs text-[#606B65]">Tổng chiến dịch đã tham gia</p>
+          <p className="font-editorial text-2xl font-semibold text-[#202722] mt-1 tabular-nums">{items.length}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-medium">Hoạt động đã hoàn thành</p>
-            <p className="font-heading text-2xl font-bold text-emerald-700 tabular-nums">{completedCount}</p>
-          </div>
+        <div className="p-5">
+          <p className="text-xs text-[#606B65]">Hoạt động đã hoàn thành</p>
+          <p className="font-editorial text-2xl font-semibold text-[#174A3A] mt-1 tabular-nums">{completedCount}</p>
         </div>
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center gap-2 text-sm text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-primary-600" />
+        <div className="bg-white rounded-xl border border-[#E5E7E2] p-12 flex items-center justify-center gap-2 text-sm text-[#606B65]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#174A3A]" />
           Đang tải lịch sử tham gia...
         </div>
       ) : items.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+        <div className="bg-white rounded-xl border border-[#E5E7E2] p-12 text-center text-sm text-[#606B65]">
           Bạn chưa có hoạt động tình nguyện nào được phê duyệt tham gia.
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-xl border border-[#E5E7E2] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                <tr className="bg-[#FAF9F6] border-b border-[#E5E7E2] text-xs font-medium text-[#606B65]">
                   <th className="py-3.5 px-4">Mã tham gia</th>
                   <th className="py-3.5 px-4">Chiến dịch</th>
                   <th className="py-3.5 px-4">Địa điểm</th>
@@ -152,26 +132,26 @@ export const ParticipationHistoryForm: React.FC = () => {
                   <th className="py-3.5 px-4 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E5E7E2]">
                 {items.map((p) => (
-                  <tr key={p.participationId} className="hover:bg-slate-50/70">
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-600">{p.participationId}</td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-900">{p.campaignName}</td>
-                    <td className="py-3.5 px-4 text-xs text-slate-600">
+                  <tr key={p.participationId} className="hover:bg-[#FAF9F6] transition-colors">
+                    <td className="py-3.5 px-4 font-mono text-xs text-[#606B65]">{p.participationId}</td>
+                    <td className="py-3.5 px-4 font-medium text-[#202722]">{p.campaignName}</td>
+                    <td className="py-3.5 px-4 text-xs text-[#606B65]">
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-primary-600" />
+                        <MapPin className="w-3.5 h-3.5 text-[#174A3A]" />
                         {p.campaignLocation || '—'}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-xs text-slate-600">{formatDate(p.approvedAt)}</td>
+                    <td className="py-3.5 px-4 text-xs text-[#606B65] tabular-nums">{formatDate(p.approvedAt)}</td>
                     <td className="py-3.5 px-4">
                       <StatusBadge status={p.participationStatus} />
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <button
                         type="button"
-                        onClick={() => handleSelectDetail(p)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-primary-50 hover:text-primary-700 text-xs font-semibold text-slate-700 cursor-pointer"
+                        onClick={() => void handleSelectDetail(p)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7E2] bg-white hover:bg-[#EDF4F1] hover:text-[#174A3A] text-xs font-medium text-[#202722] cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         Chi tiết
@@ -185,21 +165,20 @@ export const ParticipationHistoryForm: React.FC = () => {
         </div>
       )}
 
-      {/* Modal chi tiết chứng nhận tham gia (showDetail — biểu đồ lớp UC 2.9) */}
       {selectedDetail && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#202722]/45 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="part-detail-title"
         >
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 bg-primary-50 border-b border-primary-100 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Award className="w-5 h-5 text-primary-700" />
+          <div className="bg-white rounded-xl max-w-lg w-full shadow-lg border border-[#E5E7E2] overflow-hidden">
+            <div className="px-6 py-4 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Award className="w-4 h-4 text-[#174A3A]" />
                 <div>
-                  <p className="text-[11px] font-semibold text-primary-700">Chi tiết lịch sử tham gia — UC 2.9</p>
-                  <h2 id="part-detail-title" className="font-heading text-base font-bold text-primary-900">
+                  <p className="text-xs text-[#606B65]">Xác nhận tham gia tình nguyện</p>
+                  <h2 id="part-detail-title" className="font-editorial text-lg font-semibold text-[#202722]">
                     {selectedDetail.participationId}
                   </h2>
                 </div>
@@ -208,56 +187,56 @@ export const ParticipationHistoryForm: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedDetail(null)}
                 aria-label="Đóng"
-                className="p-1 rounded-lg text-slate-500 hover:bg-white cursor-pointer"
+                className="p-1.5 rounded-md text-[#606B65] hover:bg-[#ECEEE9] hover:text-[#202722] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-6 space-y-4 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-heading text-sm font-bold text-slate-900">{selectedDetail.campaignName}</h3>
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-sm font-semibold text-[#202722]">{selectedDetail.campaignName}</h3>
                 <StatusBadge status={selectedDetail.participationStatus} />
               </div>
 
-              <dl className="space-y-2.5 pt-2 border-t border-slate-100">
+              <dl className="space-y-2.5 pt-3 border-t border-[#E5E7E2]">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Mã đơn đăng ký gốc</dt>
-                  <dd className="font-mono font-semibold text-slate-900">{selectedDetail.registrationId}</dd>
+                  <dt className="text-[#606B65]">Mã đơn đăng ký gốc</dt>
+                  <dd className="font-mono font-medium text-[#202722]">{selectedDetail.registrationId}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Địa điểm triển khai</dt>
-                  <dd className="font-semibold text-slate-900">{selectedDetail.campaignLocation || '—'}</dd>
+                  <dt className="text-[#606B65]">Địa điểm triển khai</dt>
+                  <dd className="font-medium text-[#202722]">{selectedDetail.campaignLocation || '—'}</dd>
                 </div>
                 {selectedDetail.campaignStartDate && selectedDetail.campaignEndDate && (
                   <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500 inline-flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-primary-600" /> Thời gian chiến dịch
+                    <dt className="text-[#606B65] inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-[#174A3A]" /> Thời gian chiến dịch
                     </dt>
-                    <dd className="text-slate-800">
+                    <dd className="text-[#202722] tabular-nums">
                       {formatDate(selectedDetail.campaignStartDate)} – {formatDate(selectedDetail.campaignEndDate)}
                     </dd>
                   </div>
                 )}
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Thời điểm được phê duyệt</dt>
-                  <dd className="text-slate-800">{formatDateTime(selectedDetail.approvedAt)}</dd>
+                  <dt className="text-[#606B65]">Thời điểm phê duyệt</dt>
+                  <dd className="text-[#202722] tabular-nums">{formatDateTime(selectedDetail.approvedAt)}</dd>
                 </div>
               </dl>
 
               {selectedDetail.note && (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <p className="font-semibold text-slate-700 mb-0.5">Ghi chú đăng ký</p>
-                  <p className="text-slate-600 italic">{selectedDetail.note}</p>
+                <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E5E7E2]">
+                  <p className="font-medium text-[#202722] mb-1">Ghi chú đăng ký</p>
+                  <p className="text-[#606B65] leading-relaxed">{selectedDetail.note}</p>
                 </div>
               )}
             </div>
 
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end">
+            <div className="px-6 py-3.5 bg-[#FAF9F6] border-t border-[#E5E7E2] flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedDetail(null)}
-                className="px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#174A3A] hover:bg-[#10382C] text-white text-xs font-medium cursor-pointer"
               >
                 Đóng
               </button>
