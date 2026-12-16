@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   HeartHandshake,
@@ -20,12 +20,20 @@ import {
   LogOut,
   Menu,
   X,
+  RefreshCw,
+  CheckCheck,
 } from 'lucide-react';
 import { useAppStore } from '../context/AppStoreContext';
-import { ROLE_LABELS, Role } from '../types/domain';
-import { formatDateTime } from '../utils/format';
+import { NotificationItem, ROLE_LABELS, Role } from '../types/domain';
+import { formatDateTime, formatVND } from '../utils/format';
 import { ToastContainer } from './ToastContainer';
 import { StatusBadge } from './StatusBadge';
+import {
+  hasRealBackendJwt,
+  volunteerApi,
+  VolunteerRegistrationDetailDTO,
+} from '../api/volunteer.api';
+import { supportApi, SupportRequestDTO } from '../api/support.api';
 
 interface NavItem {
   to: string;
@@ -64,12 +72,94 @@ const ROLE_NAV: Record<Role, NavItem[]> = {
   ],
 };
 
+interface PendingInboxItem {
+  id: string;
+  kind: 'VOLUNTEER' | 'SUPPORT';
+  title: string;
+  subtitle: string;
+  createdAt: string;
+  to: string;
+}
+
+function resolveNotificationRoute(role: Role, n: NotificationItem): string {
+  const text = `${n.title} ${n.content}`.toLowerCase();
+  const isRejected =
+    text.includes('chưa được') || text.includes('từ chối') || text.includes('bị từ chối');
+
+  if (role === 'ADMIN') {
+    if (text.includes('hỗ trợ') || text.includes('thụ hưởng')) return '/admin/review-support';
+    return '/admin/review-volunteers';
+  }
+  if (role === 'VOLUNTEER') {
+    return !isRejected && (text.includes('chấp thuận') || text.includes('phê duyệt'))
+      ? '/volunteer/history'
+      : '/volunteer/registered';
+  }
+  if (role === 'BENEFICIARY') {
+    return !isRejected && (text.includes('chấp thuận') || text.includes('phê duyệt'))
+      ? '/beneficiary/history'
+      : '/beneficiary/requests';
+  }
+  if (role === 'DONOR') return '/donor/history';
+  if (role === 'ACCOUNTANT') return '/accountant/reports';
+  return '/campaigns';
+}
+
+function loadReadIds(accountId?: string): string[] {
+  if (!accountId) return [];
+  try {
+    const raw = localStorage.getItem(`charity_read_noti_ids_${accountId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveReadIds(accountId: string, ids: string[]) {
+  try {
+    localStorage.setItem(`charity_read_noti_ids_${accountId}`, JSON.stringify(ids.slice(-200)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export const Layout: React.FC = () => {
-  const { currentUser, signOut, notifications } = useAppStore();
+  const {
+    currentUser,
+    signOut,
+    notifications: demoNotifications,
+    volunteerRegistrations: demoVolRegs,
+    supportRequests: demoSupportReqs,
+    campaigns: demoCampaigns,
+  } = useAppStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [showNoti, setShowNoti] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [apiNotifications, setApiNotifications] = useState<NotificationItem[] | null>(null);
+  const [apiPendingVols, setApiPendingVols] = useState<VolunteerRegistrationDetailDTO[] | null>(null);
+  const [apiPendingSupports, setApiPendingSupports] = useState<SupportRequestDTO[] | null>(null);
+  const [loadingNoti, setLoadingNoti] = useState(false);
+  const [readIds, setReadIds] = useState<string[]>(() => loadReadIds(currentUser?.accountId));
+
+  useEffect(() => {
+    setReadIds(loadReadIds(currentUser?.accountId));
+  }, [currentUser?.accountId]);
+
+  const markAsRead = useCallback(
+    (ids: string[]) => {
+      if (!currentUser?.accountId || ids.length === 0) return;
+      setReadIds((prev) => {
+        const merged = Array.from(new Set([...prev, ...ids]));
+        if (merged.length === prev.length) return prev;
+        saveReadIds(currentUser.accountId, merged);
+        return merged;
+      });
+    },
+    [currentUser?.accountId]
+  );
 
   const isAuthPage = location.pathname.startsWith('/auth/');
   const isWorkspaceRole =
@@ -81,65 +171,291 @@ export const Layout: React.FC = () => {
     ? ROLE_NAV[currentUser.role]
     : [{ to: '/campaigns', label: 'Chiến dịch đang mở', icon: <Compass className="w-4 h-4" /> }];
 
-  const userNotis = currentUser
-    ? notifications.filter(
-        (n) => currentUser.role === 'ADMIN' || n.recipientAccountId === currentUser.accountId
-      )
+  const fetchInbox = useCallback(async () => {
+    if (!currentUser || !hasRealBackendJwt()) {
+      setApiNotifications(null);
+      setApiPendingVols(null);
+      setApiPendingSupports(null);
+      return;
+    }
+    setLoadingNoti(true);
+    try {
+      if (currentUser.role === 'ADMIN') {
+        const [notiRes, volRes, supRes] = await Promise.all([
+          volunteerApi.allNotificationsForAdmin().catch(() => null),
+          volunteerApi.listRegistrationsForAdmin('PENDING').catch(() => null),
+          supportApi.listPendingForAdmin().catch(() => null),
+        ]);
+        if (notiRes?.data) setApiNotifications(notiRes.data);
+        if (volRes?.data) setApiPendingVols(volRes.data);
+        if (supRes?.data) setApiPendingSupports(supRes.data);
+      } else {
+        const res = await volunteerApi.myNotifications().catch(() => null);
+        if (res?.data) setApiNotifications(res.data);
+        setApiPendingVols(null);
+        setApiPendingSupports(null);
+      }
+    } finally {
+      setLoadingNoti(false);
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    void fetchInbox();
+  }, [fetchInbox, location.pathname]);
+
+  useEffect(() => {
+    setShowNoti(false);
+  }, [location.pathname]);
+
+  const userNotis: NotificationItem[] = currentUser
+    ? apiNotifications !== null
+      ? apiNotifications
+      : demoNotifications.filter(
+          (n) => currentUser.role === 'ADMIN' || n.recipientAccountId === currentUser.accountId
+        )
     : [];
+
+  const adminPendingItems: PendingInboxItem[] =
+    currentUser?.role === 'ADMIN'
+      ? [
+          ...(apiPendingVols !== null
+            ? apiPendingVols.map((v) => ({
+                id: `VOL-${v.registrationId}`,
+                kind: 'VOLUNTEER' as const,
+                title: `Đơn tình nguyện mới: ${v.volunteerName}`,
+                subtitle: `${v.campaignName} (${v.registrationId})`,
+                createdAt: v.registeredAt,
+                to: '/admin/review-volunteers',
+              }))
+            : demoVolRegs
+                .filter((v) => v.reviewStatus === 'PENDING')
+                .map((v) => ({
+                  id: `VOL-${v.registrationId}`,
+                  kind: 'VOLUNTEER' as const,
+                  title: `Đơn tình nguyện mới: ${v.volunteerName}`,
+                  subtitle: `${demoCampaigns.find((c) => c.campaignId === v.campaignId)?.campaignName || v.campaignId} (${v.registrationId})`,
+                  createdAt: v.registeredAt,
+                  to: '/admin/review-volunteers',
+                }))),
+          ...(apiPendingSupports !== null
+            ? apiPendingSupports.map((s) => ({
+                id: `SUP-${s.requestId}`,
+                kind: 'SUPPORT' as const,
+                title: `Hồ sơ hỗ trợ mới: ${s.beneficiaryName}`,
+                subtitle: `${s.campaignName || s.campaignId} • Đề nghị ${formatVND(s.requestedAmount)}`,
+                createdAt: s.submittedAt,
+                to: '/admin/review-support',
+              }))
+            : demoSupportReqs
+                .filter((s) => s.reviewStatus === 'PENDING')
+                .map((s) => ({
+                  id: `SUP-${s.requestId}`,
+                  kind: 'SUPPORT' as const,
+                  title: `Hồ sơ hỗ trợ mới: ${s.beneficiaryName}`,
+                  subtitle: `${demoCampaigns.find((c) => c.campaignId === s.campaignId)?.campaignName || s.campaignId} • Đề nghị ${formatVND(s.requestedAmount)}`,
+                  createdAt: s.submittedAt,
+                  to: '/admin/review-support',
+                }))),
+        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      : [];
+
+  const readIdSet = new Set(readIds);
+
+  const unreadIndicatorCount =
+    currentUser?.role === 'ADMIN'
+      ? adminPendingItems.filter((item) => !readIdSet.has(item.id)).length
+      : userNotis.filter((n) => !readIdSet.has(n.notificationId)).length;
+
+  const handleMarkAllRead = () => {
+    if (currentUser?.role === 'ADMIN') {
+      markAsRead([
+        ...adminPendingItems.map((i) => i.id),
+        ...userNotis.map((n) => n.notificationId),
+      ]);
+    } else {
+      markAsRead(userNotis.map((n) => n.notificationId));
+    }
+  };
 
   const handleSignOut = () => {
     setShowNoti(false);
     setMobileOpen(false);
+    setApiNotifications(null);
+    setApiPendingVols(null);
+    setApiPendingSupports(null);
     signOut();
     navigate('/auth/signin');
   };
 
   const renderNotificationDropdown = () => {
     if (!currentUser) return null;
+    const isAdmin = currentUser.role === 'ADMIN';
     return (
       <div className="relative">
         <button
           type="button"
-          onClick={() => setShowNoti((v) => !v)}
+          onClick={() => {
+            const next = !showNoti;
+            setShowNoti(next);
+            if (next) void fetchInbox();
+          }}
           aria-label="Hộp thư thông báo"
           className="relative p-2 rounded-lg text-[#606B65] hover:bg-[#F3F2EC] hover:text-[#202722] transition-colors cursor-pointer"
         >
           <Bell className="w-4 h-4" />
-          {userNotis.length > 0 && (
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#C65D32]" aria-hidden="true" />
+          {unreadIndicatorCount > 0 && (
+            <span
+              className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#C65D32] text-white text-[10px] font-semibold leading-4 text-center tabular-nums"
+              aria-hidden="true"
+            >
+              {unreadIndicatorCount > 9 ? '9+' : unreadIndicatorCount}
+            </span>
           )}
         </button>
 
         {showNoti && (
           <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-lg shadow-lg border border-[#E5E7E2] z-40 overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E5E7E2] flex items-center justify-between bg-[#FAF9F6]">
+            <div className="px-4 py-3 border-b border-[#E5E7E2] flex items-center justify-between gap-2 bg-[#FAF9F6]">
               <span className="text-sm font-semibold text-[#202722]">Thông báo</span>
-              <button
-                type="button"
-                onClick={() => setShowNoti(false)}
-                aria-label="Đóng thông báo"
-                className="text-[#606B65] hover:text-[#202722] cursor-pointer p-0.5"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1">
+                {unreadIndicatorCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllRead}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-[#174A3A] hover:bg-[#EDF4F1] transition-colors cursor-pointer"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5" />
+                    Đã đọc hết
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void fetchInbox()}
+                  disabled={loadingNoti}
+                  aria-label="Làm mới thông báo"
+                  className="text-[#606B65] hover:text-[#202722] cursor-pointer p-1 rounded"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingNoti ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNoti(false)}
+                  aria-label="Đóng thông báo"
+                  className="text-[#606B65] hover:text-[#202722] cursor-pointer p-0.5"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <div className="max-h-80 overflow-y-auto divide-y divide-[#E5E7E2]">
-              {userNotis.length === 0 ? (
-                <p className="p-5 text-sm text-[#606B65] text-center">Bạn chưa có thông báo mới.</p>
-              ) : (
-                userNotis.map((n) => (
-                  <div key={n.notificationId} className="p-3.5 hover:bg-[#FAF9F6] transition-colors">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-xs font-medium text-[#202722] leading-snug">{n.title}</p>
-                      <StatusBadge status={n.deliveryStatus} />
-                    </div>
-                    <p className="text-xs text-[#606B65] mt-1 leading-relaxed">{n.content}</p>
-                    <p className="text-[11px] text-[#606B65] mt-1.5 tabular-nums">
-                      {formatDateTime(n.createdAt)}
-                    </p>
+            <div className="max-h-96 overflow-y-auto divide-y divide-[#E5E7E2]">
+              {isAdmin && (
+                <div>
+                  <div className="px-4 py-2 bg-[#FAF9F6] border-b border-[#E5E7E2] flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[#174A3A]">
+                      Đơn mới chờ xét duyệt ({adminPendingItems.length})
+                    </span>
                   </div>
-                ))
+                  {adminPendingItems.length === 0 ? (
+                    <p className="px-4 py-3.5 text-xs text-[#606B65]">
+                      Hiện không có đơn tình nguyện hay hồ sơ hỗ trợ nào chờ duyệt.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[#E5E7E2]">
+                      {adminPendingItems.map((item) => {
+                        const isUnread = !readIdSet.has(item.id);
+                        return (
+                          <Link
+                            key={item.id}
+                            to={item.to}
+                            onClick={() => {
+                              markAsRead([item.id]);
+                              setShowNoti(false);
+                            }}
+                            className={`block p-3.5 hover:bg-[#FAF9F6] transition-colors ${
+                              isUnread ? 'bg-[#F5F8F6]' : 'bg-white'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-medium text-[#202722] leading-snug flex items-center gap-1.5">
+                                {isUnread && (
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full bg-[#C65D32] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span>{item.title}</span>
+                              </p>
+                              <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#FBF5EC] border border-[#E8D5BA] text-[#9A5B13] text-[10px] font-medium">
+                                {item.kind === 'VOLUNTEER' ? 'TNV' : 'Hỗ trợ'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#606B65] mt-1 leading-relaxed">{item.subtitle}</p>
+                            <p className="text-[11px] text-[#606B65] mt-1 tabular-nums">
+                              Gửi lúc: {formatDateTime(item.createdAt)}
+                            </p>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
+
+              <div>
+                {isAdmin && (
+                  <div className="px-4 py-2 bg-[#FAF9F6] border-b border-[#E5E7E2]">
+                    <span className="text-[11px] font-semibold text-[#606B65]">
+                      Thông báo kết quả đã gửi ({userNotis.length})
+                    </span>
+                  </div>
+                )}
+                {userNotis.length === 0 ? (
+                  <p className="p-5 text-sm text-[#606B65] text-center">
+                    {isAdmin ? 'Chưa có thông báo kết quả nào được gửi.' : 'Bạn chưa có thông báo mới.'}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E5E7E2]">
+                    {userNotis.map((n) => {
+                      const isUnread = !isAdmin && !readIdSet.has(n.notificationId);
+                      return (
+                        <Link
+                          key={n.notificationId}
+                          to={resolveNotificationRoute(currentUser.role, n)}
+                          onClick={() => {
+                            markAsRead([n.notificationId]);
+                            setShowNoti(false);
+                          }}
+                          className={`block p-3.5 hover:bg-[#FAF9F6] transition-colors ${
+                            isUnread ? 'bg-[#F5F8F6]' : 'bg-white'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p
+                              className={`text-xs leading-snug flex items-center gap-1.5 ${
+                                isUnread ? 'font-semibold text-[#202722]' : 'font-medium text-[#4C5651]'
+                              }`}
+                            >
+                              {isUnread && (
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full bg-[#C65D32] shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{n.title}</span>
+                            </p>
+                            {isAdmin && <StatusBadge status={n.deliveryStatus} context="notification" />}
+                          </div>
+                          <p className="text-xs text-[#606B65] mt-1 leading-relaxed">{n.content}</p>
+                          <p className="text-[11px] text-[#606B65] mt-1.5 tabular-nums">
+                            {formatDateTime(n.createdAt)}
+                          </p>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}

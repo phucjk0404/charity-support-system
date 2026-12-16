@@ -437,7 +437,7 @@ export const VolunteerReviewForm: React.FC = () => {
                         <p className="text-xs text-[#606B65] line-clamp-2 mt-0.5">{n.content}</p>
                       </td>
                       <td className="py-3 px-4">
-                        <StatusBadge status={n.deliveryStatus} />
+                        <StatusBadge status={n.deliveryStatus} context="notification" />
                       </td>
                       <td className="py-3 px-4 text-xs text-[#606B65] whitespace-nowrap tabular-nums">
                         <p>Tạo: {formatDateTime(n.createdAt)}</p>

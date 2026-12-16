@@ -68,8 +68,35 @@ const STATUS_MAP: Record<string, { label: string; dot: string; cls: string }> = 
   },
 };
 
-export const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
-  const cfg = STATUS_MAP[status] || {
+const NOTIFICATION_STATUS_MAP: Record<string, { label: string; dot: string; cls: string }> = {
+  SENT: {
+    label: 'Đã gửi email',
+    dot: 'bg-[#1E6F4E]',
+    cls: 'bg-[#EEF6F2] text-[#174A3A] border-[#CDE2D7]',
+  },
+  PENDING: {
+    label: 'Đang gửi email',
+    dot: 'bg-[#9A5B13]',
+    cls: 'bg-[#FDF6EC] text-[#7D490E] border-[#EED9B7]',
+  },
+  PENDING_RETRY: {
+    label: 'Chờ gửi lại email',
+    dot: 'bg-[#9A5B13]',
+    cls: 'bg-[#FDF6EC] text-[#7D490E] border-[#EED9B7]',
+  },
+  FAILED: {
+    label: 'Gửi email lỗi',
+    dot: 'bg-[#A62C2B]',
+    cls: 'bg-[#FDF1F1] text-[#8E2322] border-[#EFCAC9]',
+  },
+};
+
+export const StatusBadge: React.FC<{ status: string; context?: 'default' | 'notification' }> = ({
+  status,
+  context = 'default',
+}) => {
+  const map = context === 'notification' ? NOTIFICATION_STATUS_MAP : STATUS_MAP;
+  const cfg = map[status] || STATUS_MAP[status] || {
     label: status,
     dot: 'bg-[#606B65]',
     cls: 'bg-[#F3F2EC] text-[#4C5651] border-[#E5E7E2]',
