@@ -35,6 +35,12 @@ public class CampaignDB extends DB {
         return campaignRepository.searchCampaigns(kw, cat, st);
     }
 
+    public List<Campaign> getOpenDonationCampaigns() {
+        return campaignRepository.findAll().stream()
+                .filter(c -> "OPEN".equalsIgnoreCase(c.getStatus()) && c.isAcceptingDonations())
+                .toList();
+    }
+
     public Optional<Campaign> getCampaignById(String campaignId) {
         return campaignRepository.findById(campaignId);
     }
@@ -67,6 +73,10 @@ public class CampaignDB extends DB {
     @Transactional
     public Donation saveDonation(Donation donation) {
         return donationRepository.save(donation);
+    }
+
+    public Optional<Donation> getDonationById(String donationId) {
+        return donationRepository.findById(donationId);
     }
 
     public Optional<Donation> findDonationByTransactionId(String transactionId) {

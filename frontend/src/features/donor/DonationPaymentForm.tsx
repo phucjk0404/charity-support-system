@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   QrCode,
   CheckCircle2,
@@ -11,11 +11,21 @@ import {
   Clock,
   CreditCard,
   Smartphone,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
 import { formatVND } from '../../utils/format';
 import { StatusBadge } from '../../components/StatusBadge';
 import { PaymentMethod, PaymentQrCode } from './PaymentQrCode';
+import {
+  donationApi,
+  DonationDetailDTO,
+  extractDonationApiError,
+  hasRealDonationJwt,
+  InitiateDonationResponse,
+  isDonationBackendUnreachable,
+} from '../../api/donation.api';
 
 const GATEWAY_INFO: Record<
   PaymentMethod,
@@ -44,16 +54,41 @@ const GATEWAY_INFO: Record<
 /** DonationPaymentForm — Presentation Form (UC 2.18: Thanh toán trực tuyến qua IPaymentSystem + QR) */
 export const DonationPaymentForm: React.FC = () => {
   const { txnId } = useParams();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { donations, campaigns, pendingPaymentDonation, completePaymentCallback, pushToast } = useAppStore();
 
+  const initiatedState = (location.state as { initiated?: InitiateDonationResponse } | null)?.initiated;
   const initialMethod = (searchParams.get('method') as PaymentMethod) || 'VIETQR';
   const [method, setMethod] = useState<PaymentMethod>(
     ['VIETQR', 'VNPAY', 'MOMO'].includes(initialMethod) ? initialMethod : 'VIETQR'
   );
   const [secondsLeft, setSecondsLeft] = useState(15 * 60);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const [apiDonation, setApiDonation] = useState<DonationDetailDTO | null>(
+    initiatedState
+      ? {
+          donationId: initiatedState.donationId,
+          campaignId: initiatedState.campaignId,
+          campaignName: initiatedState.campaignName,
+          donorAccountId: '',
+          donorName: '',
+          amount: Number(initiatedState.amount || 0),
+          message: '',
+          donatedAt: initiatedState.donatedAt,
+          confirmed: false,
+          transactionId: initiatedState.transactionId,
+          paymentStatus: initiatedState.paymentStatus || 'PENDING',
+          qrPayload: initiatedState.qrPayload,
+        }
+      : null
+  );
+  const [usingRealApi, setUsingRealApi] = useState(Boolean(initiatedState && hasRealDonationJwt()));
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -62,13 +97,52 @@ export const DonationPaymentForm: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  const donation =
+  useEffect(() => {
+    let active = true;
+    if (!txnId || !hasRealDonationJwt()) return;
+    setLoading(true);
+    void (async () => {
+      try {
+        const res = await donationApi.getByTransaction(txnId);
+        if (!active) return;
+        if (res.success && res.data) {
+          setApiDonation(res.data);
+          setUsingRealApi(true);
+          if (res.data.amount > 0) {
+            setWebhookAmountInput(String(res.data.amount));
+          }
+        }
+      } catch (err) {
+        if (!isDonationBackendUnreachable(err) && active) {
+          setError(extractDonationApiError(err, 'Không thể tải thông tin phiên giao dịch.'));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [txnId]);
+
+  const demoDonation =
     donations.find((d) => d.transactionId === txnId) || pendingPaymentDonation || donations[0];
+  const donation: DonationDetailDTO | undefined = usingRealApi && apiDonation ? apiDonation : demoDonation;
   const campaign = campaigns.find((c) => c.campaignId === donation?.campaignId);
+
   const [webhookAmountInput, setWebhookAmountInput] = useState<string>(
     donation?.amount && donation.amount > 0 ? String(donation.amount) : '350000'
   );
   const resolvedWebhookAmount = Number(webhookAmountInput.replace(/[^\d]/g, '')) || 0;
+
+  if (loading && !donation) {
+    return (
+      <div className="max-w-lg mx-auto bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-600 flex items-center justify-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin" />
+        Đang tải thông tin phiên thanh toán...
+      </div>
+    );
+  }
 
   if (!donation) {
     return (
@@ -80,7 +154,7 @@ export const DonationPaymentForm: React.FC = () => {
 
   const gw = GATEWAY_INFO[method];
   const transferContent = `UNGHO ${donation.campaignId} ${donation.transactionId}`;
-  const qrPayload = `${method}|${gw.accountNumber}|${transferContent}`;
+  const qrPayload = donation.qrPayload || `${method}|${gw.accountNumber}|${transferContent}`;
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
 
@@ -91,11 +165,46 @@ export const DonationPaymentForm: React.FC = () => {
     setTimeout(() => setCopiedField(null), 1800);
   };
 
-  const handleSimulate = (outcome: 'SUCCESS' | 'PENDING_RETRY' | 'FAILED') => {
+  const handleSimulate = async (outcome: 'SUCCESS' | 'PENDING_RETRY' | 'FAILED') => {
+    setError('');
     if (outcome === 'SUCCESS' && resolvedWebhookAmount <= 0) {
-      pushToast({ type: 'error', title: 'Số tiền thanh toán xác nhận phải lớn hơn 0.' });
+      setError('Số tiền thanh toán xác nhận phải lớn hơn 0.');
       return;
     }
+
+    if (usingRealApi && hasRealDonationJwt()) {
+      setSubmitting(true);
+      try {
+        const res = await donationApi.simulateGatewayCallback({
+          transactionId: donation.transactionId,
+          amount: resolvedWebhookAmount,
+          status: outcome,
+        });
+        if (res.success && res.data) {
+          pushToast({
+            type: outcome === 'SUCCESS' ? 'success' : outcome === 'FAILED' ? 'error' : 'info',
+            title:
+              outcome === 'SUCCESS'
+                ? 'Đã đối soát thanh toán thành công (HMAC-SHA256 + ACID)'
+                : outcome === 'PENDING_RETRY'
+                  ? 'Giao dịch chuyển trạng thái PENDING_RETRY để RetryJob đối soát lại'
+                  : 'Giao dịch thanh toán thất bại (FAILED)',
+            description: `Mã giao dịch: ${donation.transactionId}`,
+          });
+          navigate('/donor/history');
+          return;
+        }
+      } catch (err) {
+        if (!isDonationBackendUnreachable(err)) {
+          setError(extractDonationApiError(err, 'Không thể xử lý phản hồi Webhook thanh toán.'));
+          setSubmitting(false);
+          return;
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
     completePaymentCallback(donation.transactionId, outcome, resolvedWebhookAmount);
     navigate('/donor/history');
   };
@@ -117,6 +226,16 @@ export const DonationPaymentForm: React.FC = () => {
         </div>
       </div>
 
+      {error && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         {/* Header Bar */}
         <div className="bg-primary-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
@@ -124,7 +243,9 @@ export const DonationPaymentForm: React.FC = () => {
             <QrCode className="w-6 h-6 text-cyan-300" />
             <div>
               <p className="font-heading font-bold text-base">{gw.name}</p>
-              <p className="text-xs text-cyan-200">HTTPS/TLS 1.2+ • Ký xác thực HMAC-SHA256 • Đối soát tự động</p>
+              <p className="text-xs text-cyan-200">
+                HTTPS/TLS 1.2+ • Ký xác thực HMAC-SHA256 • Đối soát tự động
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
@@ -154,15 +275,13 @@ export const DonationPaymentForm: React.FC = () => {
 
         {/* QR + Transfer Details Grid */}
         <div className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          {/* Left: Dynamic QR */}
           <div className="md:col-span-5 flex flex-col items-center justify-center">
             <PaymentQrCode value={qrPayload} method={method} size={212} />
             <p className="text-[11px] text-slate-500 mt-2.5 text-center leading-relaxed">
-              Mã QR đã điền sẵn <strong>tài khoản nhận</strong> và <strong>nội dung chuyển khoản</strong>. Nhập số tiền tùy tâm trên app ngân hàng/ví và không sửa nội dung để tự động xác nhận.
+              Mã QR sinh từ <code>IPaymentSystem.sendPaymentRequest</code> đã gắn mã giao dịch. Nhập số tiền tùy tâm trên app ngân hàng/ví.
             </p>
           </div>
 
-          {/* Right: Transaction & Bank info */}
           <div className="md:col-span-7 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
@@ -178,7 +297,7 @@ export const DonationPaymentForm: React.FC = () => {
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <dt className="text-slate-500">Chiến dịch thụ hưởng</dt>
                 <dd className="font-semibold text-slate-900 mt-0.5">
-                  {campaign?.campaignName || donation.campaignId}
+                  {donation.campaignName || campaign?.campaignName || donation.campaignId}
                 </dd>
               </div>
 
@@ -198,7 +317,11 @@ export const DonationPaymentForm: React.FC = () => {
                     className="p-1.5 rounded-lg hover:bg-white text-primary-700 cursor-pointer shrink-0"
                     title="Sao chép số tài khoản"
                   >
-                    {copiedField === 'số tài khoản' ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                    {copiedField === 'số tài khoản' ? (
+                      <Check className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -228,12 +351,12 @@ export const DonationPaymentForm: React.FC = () => {
           </div>
         </div>
 
-        {/* Webhook Simulation Controls for Demo */}
+        {/* Webhook Simulation Controls */}
         <div className="px-6 py-5 bg-slate-50 border-t border-slate-200 space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <p className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-primary-600" />
-              Mô phỏng phản hồi Webhook từ Cổng thanh toán sau khi quét QR (Demo OOAD):
+              Mô phỏng phản hồi Webhook có chữ ký HMAC-SHA256 từ Cổng thanh toán:
             </p>
             <span className="text-[11px] font-mono text-slate-500">transactionId: {donation.transactionId}</span>
           </div>
@@ -255,24 +378,27 @@ export const DonationPaymentForm: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <button
               type="button"
-              onClick={() => handleSimulate('SUCCESS')}
-              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors cursor-pointer"
+              disabled={submitting}
+              onClick={() => void handleSimulate('SUCCESS')}
+              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold text-xs transition-colors cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
               Đã quét &amp; Thanh toán xong (SUCCESS)
             </button>
             <button
               type="button"
-              onClick={() => handleSimulate('PENDING_RETRY')}
-              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-xs transition-colors cursor-pointer"
+              disabled={submitting}
+              onClick={() => void handleSimulate('PENDING_RETRY')}
+              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 disabled:opacity-60 text-amber-900 font-semibold text-xs transition-colors cursor-pointer"
             >
               <WifiOff className="w-4 h-4" />
               Giả lập mất mạng (PENDING_RETRY)
             </button>
             <button
               type="button"
-              onClick={() => handleSimulate('FAILED')}
-              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs transition-colors cursor-pointer"
+              disabled={submitting}
+              onClick={() => void handleSimulate('FAILED')}
+              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-60 text-red-700 font-semibold text-xs transition-colors cursor-pointer"
             >
               <XCircle className="w-4 h-4" />
               Hủy / Thất bại (FAILED)

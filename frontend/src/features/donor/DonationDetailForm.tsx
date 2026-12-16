@@ -7,6 +7,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 interface DonationDetailFormProps {
   donation: Donation;
   campaign?: Campaign;
+  campaignName?: string;
   onClose: () => void;
 }
 
@@ -14,6 +15,7 @@ interface DonationDetailFormProps {
 export const DonationDetailForm: React.FC<DonationDetailFormProps> = ({
   donation,
   campaign,
+  campaignName,
   onClose,
 }) => {
   return (
@@ -64,7 +66,7 @@ export const DonationDetailForm: React.FC<DonationDetailFormProps> = ({
             <div className="flex justify-between gap-4 py-1.5 border-b border-slate-100">
               <dt className="text-slate-500">Chiến dịch</dt>
               <dd className="font-semibold text-slate-900 text-right">
-                {campaign?.campaignName || donation.campaignId}
+                {campaignName || campaign?.campaignName || donation.campaignId}
               </dd>
             </div>
             <div className="flex justify-between gap-4 py-1.5 border-b border-slate-100">
