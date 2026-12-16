@@ -73,6 +73,7 @@ public class ReviewSupportController {
             supportDB.saveReceipt(SupportReceipt.builder()
                     .receiptId("SRCP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase())
                     .requestId(entity.getRequestId())
+                    .beneficiaryId(entity.getBeneficiaryId())
                     .campaignId(entity.getCampaignId())
                     .supportAmount(entity.getRequestedAmount())
                     .receivedAt(now)

@@ -1,7 +1,7 @@
 -- =====================================================================
 -- V1__init_schema.sql
 -- Hệ thống Hỗ trợ Hoạt động Từ thiện (OOAD - Nhóm 5)
--- 16 bảng chuẩn hóa từ Database design.docx (tương thích MySQL 8 & H2)
+-- 16 bảng, 26 khóa ngoại, 5 chỉ mục bổ sung chuẩn hóa từ Tài liệu Thiết kế cơ sở dữ liệu AS03 (tương thích MySQL 8 & H2)
 -- =====================================================================
 
 -- 1. Account
@@ -17,7 +17,7 @@ CREATE TABLE account (
     failed_login_attempts INT          NOT NULL DEFAULT 0,
     locked_until          DATETIME     NULL,
     lock_reason           VARCHAR(255) NULL,
-    totp_secret           VARCHAR(64)  NULL,
+    totp_secret           VARCHAR(64)  NULL, -- Hỗ trợ cài đặt TOTP cho Admin/Accountant (Handbook Bảng 2)
     version               INT          NOT NULL DEFAULT 0,
     PRIMARY KEY (account_id),
     CONSTRAINT uq_account_username UNIQUE (username),
@@ -30,7 +30,7 @@ CREATE TABLE sign_in_session (
     account_id       VARCHAR(32)  NOT NULL,
     jwt_token        VARCHAR(512) NULL,
     created_at       DATETIME     NOT NULL,
-    last_accessed_at DATETIME     NOT NULL,
+    last_accessed_at DATETIME     NOT NULL, -- Hỗ trợ cài đặt idle timeout 30 phút (AS01 Mục 7.2)
     expires_at       DATETIME     NOT NULL,
     active           BOOLEAN      NOT NULL DEFAULT TRUE,
     PRIMARY KEY (session_id),
@@ -87,7 +87,8 @@ CREATE TABLE campaign (
     accepting_volunteers       BOOLEAN        NOT NULL DEFAULT TRUE,
     accepting_support_requests BOOLEAN        NOT NULL DEFAULT TRUE,
     version                    INT            NOT NULL DEFAULT 0,
-    PRIMARY KEY (campaign_id)
+    PRIMARY KEY (campaign_id),
+    CONSTRAINT chk_campaign_dates CHECK (end_date >= start_date)
 );
 
 -- 7. PaymentTransaction
@@ -131,6 +132,7 @@ CREATE TABLE volunteer_registration (
     rejection_reason VARCHAR(500) NULL,
     version          INT          NOT NULL DEFAULT 0,
     PRIMARY KEY (registration_id),
+    CONSTRAINT uq_vreg_volunteer_campaign UNIQUE (volunteer_id, campaign_id),
     CONSTRAINT fk_vreg_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
     CONSTRAINT fk_vreg_volunteer FOREIGN KEY (volunteer_id) REFERENCES volunteer (volunteer_id),
     CONSTRAINT fk_vreg_reviewer FOREIGN KEY (reviewed_by) REFERENCES account (account_id)
@@ -145,6 +147,7 @@ CREATE TABLE volunteer_participation (
     approved_at          DATETIME    NOT NULL,
     participation_status VARCHAR(32) NOT NULL DEFAULT 'ASSIGNED',
     PRIMARY KEY (participation_id),
+    CONSTRAINT uq_vpart_registration UNIQUE (registration_id),
     CONSTRAINT fk_vpart_registration FOREIGN KEY (registration_id) REFERENCES volunteer_registration (registration_id),
     CONSTRAINT fk_vpart_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
     CONSTRAINT fk_vpart_volunteer FOREIGN KEY (volunteer_id) REFERENCES volunteer (volunteer_id)
@@ -165,6 +168,7 @@ CREATE TABLE support_request (
     submitted_at          DATETIME       NOT NULL,
     version               INT            NOT NULL DEFAULT 0,
     PRIMARY KEY (request_id),
+    CONSTRAINT uq_sreq_beneficiary_campaign UNIQUE (beneficiary_id, campaign_id),
     CONSTRAINT fk_sreq_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
     CONSTRAINT fk_sreq_beneficiary FOREIGN KEY (beneficiary_id) REFERENCES beneficiary (beneficiary_id),
     CONSTRAINT fk_sreq_reviewer FOREIGN KEY (reviewed_by) REFERENCES account (account_id)
@@ -174,12 +178,15 @@ CREATE TABLE support_request (
 CREATE TABLE support_receipt (
     receipt_id     VARCHAR(32)    NOT NULL,
     request_id     VARCHAR(32)    NOT NULL,
+    beneficiary_id VARCHAR(32)    NOT NULL,
     campaign_id    VARCHAR(32)    NOT NULL,
     support_amount DECIMAL(15, 2) NOT NULL,
     received_at    DATETIME       NOT NULL,
     support_note   VARCHAR(500)   NULL,
     PRIMARY KEY (receipt_id),
+    CONSTRAINT uq_srec_request UNIQUE (request_id),
     CONSTRAINT fk_srec_request FOREIGN KEY (request_id) REFERENCES support_request (request_id),
+    CONSTRAINT fk_srec_beneficiary FOREIGN KEY (beneficiary_id) REFERENCES beneficiary (beneficiary_id),
     CONSTRAINT fk_srec_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id)
 );
 
@@ -229,9 +236,9 @@ CREATE TABLE financial_report_expense (
     CONSTRAINT fk_fre_expense FOREIGN KEY (expense_id) REFERENCES expense (expense_id)
 );
 
--- Indexes tối ưu truy vấn tra cứu < 2 giây
-CREATE INDEX idx_campaign_status_category ON campaign (status, category);
+-- 5 chỉ mục bổ sung tối ưu hiệu năng truy vấn (khớp Database design Bảng 2)
+CREATE INDEX idx_campaign_status ON campaign (status, category);
 CREATE INDEX idx_donation_campaign ON donation (campaign_id, confirmed);
-CREATE INDEX idx_vreg_status ON volunteer_registration (review_status);
-CREATE INDEX idx_sreq_status ON support_request (review_status);
+CREATE INDEX idx_vreg_status ON volunteer_registration (review_status, campaign_id);
+CREATE INDEX idx_sreq_status ON support_request (review_status, campaign_id);
 CREATE INDEX idx_noti_recipient ON notification (recipient_account_id, delivery_status);

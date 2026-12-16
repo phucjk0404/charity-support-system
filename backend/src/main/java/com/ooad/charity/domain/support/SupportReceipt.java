@@ -19,8 +19,11 @@ public class SupportReceipt {
     @Column(name = "receipt_id", length = 32)
     private String receiptId;
 
-    @Column(name = "request_id", length = 32, nullable = false)
+    @Column(name = "request_id", length = 32, nullable = false, unique = true)
     private String requestId;
+
+    @Column(name = "beneficiary_id", length = 32, nullable = false)
+    private String beneficiaryId;
 
     @Column(name = "campaign_id", length = 32, nullable = false)
     private String campaignId;
