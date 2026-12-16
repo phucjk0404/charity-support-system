@@ -54,7 +54,8 @@ public class UserDB extends DB {
                 .filter(a -> kw == null
                         || (a.getUsername() != null && a.getUsername().toLowerCase().contains(kw))
                         || (a.getFullName() != null && a.getFullName().toLowerCase().contains(kw))
-                        || (a.getEmail() != null && a.getEmail().toLowerCase().contains(kw)))
+                        || (a.getEmail() != null && a.getEmail().toLowerCase().contains(kw))
+                        || (a.getPhoneNumber() != null && a.getPhoneNumber().toLowerCase().contains(kw)))
                 .toList();
     }
 
@@ -65,13 +66,23 @@ public class UserDB extends DB {
 
     @Transactional
     public Account saveAccount(Account account) {
-        return accountRepository.save(account);
+        return accountRepository.saveAndFlush(account);
     }
 
     /** Phương thức chuẩn Architecture Handbook Bảng 4 (UserDB.update). */
     @Transactional
     public Account update(Account account) {
-        return accountRepository.save(account);
+        return accountRepository.saveAndFlush(account);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Volunteer> getVolunteerById(String accountId) {
+        return retrieve(Volunteer.class, accountId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Beneficiary> getBeneficiaryById(String accountId) {
+        return retrieve(Beneficiary.class, accountId);
     }
 
     @Transactional

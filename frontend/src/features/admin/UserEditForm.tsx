@@ -1,30 +1,56 @@
 import React, { useState } from 'react';
-import { X, Save } from 'lucide-react';
+import { X, Save, AlertCircle, Loader2 } from 'lucide-react';
 import { Account, ROLE_LABELS, Role } from '../../types/domain';
+import { extractAdminApiError } from '../../api/admin.api';
 
 interface UserEditFormProps {
   account: Account;
   isSelf?: boolean;
-  onSave: (patch: Partial<Account>) => void;
+  onSave: (patch: Partial<Account>) => Promise<void> | void;
   onClose: () => void;
 }
 
 /** UserEditForm — Presentation Form (UC 2.13: Chỉnh sửa thông tin người dùng) */
 export const UserEditForm: React.FC<UserEditFormProps> = ({ account, isSelf = false, onSave, onClose }) => {
-  const [fullName, setFullName] = useState(account.fullName);
-  const [email, setEmail] = useState(account.email);
-  const [phoneNumber, setPhoneNumber] = useState(account.phoneNumber);
+  const [fullName, setFullName] = useState(account.fullName || '');
+  const [email, setEmail] = useState(account.email || '');
+  const [phoneNumber, setPhoneNumber] = useState(account.phoneNumber || '');
   const [role, setRole] = useState<Role>(account.role);
+  const [skills, setSkills] = useState(account.skills || '');
+  const [availability, setAvailability] = useState(account.availability || '');
+  const [address, setAddress] = useState(account.address || '');
+  const [circumstanceSummary, setCircumstanceSummary] = useState(account.circumstanceSummary || '');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !email.trim()) {
       setError('Họ tên và địa chỉ email không được để trống.');
       return;
     }
-    onSave({ fullName: fullName.trim(), email: email.trim(), phoneNumber: phoneNumber.trim(), role });
-    onClose();
+    setError('');
+    setSubmitting(true);
+    try {
+      await onSave({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phoneNumber: phoneNumber.trim(),
+        role,
+        version: account.version,
+        ...(role === 'VOLUNTEER'
+          ? { skills: skills.trim(), availability: availability.trim() }
+          : {}),
+        ...(role === 'BENEFICIARY'
+          ? { address: address.trim(), circumstanceSummary: circumstanceSummary.trim() }
+          : {}),
+      });
+      onClose();
+    } catch (err) {
+      setError(extractAdminApiError(err, 'Không thể lưu thay đổi tài khoản. Vui lòng thử lại.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -33,23 +59,32 @@ export const UserEditForm: React.FC<UserEditFormProps> = ({ account, isSelf = fa
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+      <div className="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div>
             <p className="text-[11px] font-semibold text-primary-700">UserEditForm — UC 2.13</p>
             <h2 className="font-heading text-base font-bold text-slate-900">
               Cập nhật tài khoản ({account.username})
             </h2>
           </div>
-          <button type="button" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer disabled:opacity-50"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
           {error && (
-            <div role="alert" className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
-              {error}
+            <div
+              role="alert"
+              className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
           <div>
@@ -113,19 +148,85 @@ export const UserEditForm: React.FC<UserEditFormProps> = ({ account, isSelf = fa
               </p>
             )}
           </div>
+
+          {role === 'VOLUNTEER' && (
+            <div className="space-y-3 pt-2 border-t border-slate-100">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase">Hồ sơ Tình nguyện viên</p>
+              <div>
+                <label htmlFor="ue-skills" className="block text-xs font-semibold text-slate-700 mb-1">
+                  Kỹ năng
+                </label>
+                <input
+                  id="ue-skills"
+                  type="text"
+                  value={skills}
+                  onChange={(e) => setSkills(e.target.value)}
+                  placeholder="VD: Sơ cứu, hậu cần, truyền thông..."
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="ue-avail" className="block text-xs font-semibold text-slate-700 mb-1">
+                  Thời gian rảnh
+                </label>
+                <input
+                  id="ue-avail"
+                  type="text"
+                  value={availability}
+                  onChange={(e) => setAvailability(e.target.value)}
+                  placeholder="VD: Cuối tuần, buổi tối..."
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          {role === 'BENEFICIARY' && (
+            <div className="space-y-3 pt-2 border-t border-slate-100">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase">Hồ sơ Người thụ hưởng</p>
+              <div>
+                <label htmlFor="ue-address" className="block text-xs font-semibold text-slate-700 mb-1">
+                  Địa chỉ
+                </label>
+                <input
+                  id="ue-address"
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Địa chỉ thường trú / nơi tiếp nhận hỗ trợ"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="ue-circumstance" className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tóm tắt hoàn cảnh
+                </label>
+                <textarea
+                  id="ue-circumstance"
+                  rows={2}
+                  value={circumstanceSummary}
+                  onChange={(e) => setCircumstanceSummary(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold cursor-pointer"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
-              <Save className="w-3.5 h-3.5" />
+              {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
               Lưu thay đổi (v{account.version + 1})
             </button>
           </div>
