@@ -44,40 +44,46 @@ public class SignInController {
     @Value("${app.security.jwt-max-age-hours:24}")
     private int jwtMaxAgeHours;
 
-    @PostMapping("/signin")
+    @PostMapping({"/signin", "/login"})
     @Transactional(noRollbackFor = BusinessException.class)
     public ApiResponse<Map<String, Object>> signIn(@Valid @RequestBody SignInRequest req) {
         Account account = userDB.findByUsernameOrEmail(req.getUsername())
                 .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu."));
 
         LocalDateTime now = LocalDateTime.now();
-        if ("LOCKED".equalsIgnoreCase(account.getStatus())
-                || (account.getLockedUntil() != null && account.getLockedUntil().isAfter(now))) {
+        if (account.isLockedOrInactive(now)) {
             throw new BusinessException(HttpStatus.LOCKED, "Tài khoản đang bị khóa. Vui lòng thử lại sau.");
         }
 
         // AS01 Supplementary Mục 7.3.1: đặt lại bộ đếm về 0 ngay khi hết thời gian tạm khóa 15 phút
         if (account.getLockedUntil() != null && !account.getLockedUntil().isAfter(now)) {
-            account.setFailedLoginAttempts(0);
-            account.setLockedUntil(null);
-            userDB.saveAccount(account);
+            account.resetFailedLogin();
+            userDB.update(account);
         }
 
         if (!authSecurityService.verifyPassword(req.getPassword(), account.getPasswordHash())) {
-            int attempts = account.getFailedLoginAttempts() + 1;
-            account.setFailedLoginAttempts(attempts);
+            int attempts = account.incrementFailedLogin();
             if (attempts >= maxFailedAttempts) {
-                account.setLockedUntil(now.plusMinutes(lockDurationMinutes));
+                account.lockAccount(now, lockDurationMinutes);
                 auditLogger.log(account.getUsername(), "AUTO_LOCK_ACCOUNT", account.getAccountId(),
                         "Sai mật khẩu " + attempts + " lần liên tiếp");
+                userDB.update(account);
+                throw new BusinessException(HttpStatus.UNAUTHORIZED,
+                        "Tài khoản đã bị tạm khóa " + lockDurationMinutes + " phút do nhập sai mật khẩu "
+                                + maxFailedAttempts + " lần liên tiếp.");
             }
-            userDB.saveAccount(account);
+            userDB.update(account);
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu.");
         }
 
         if ("ADMIN".equalsIgnoreCase(account.getRole()) || "ACCOUNTANT".equalsIgnoreCase(account.getRole())) {
             if (req.getOtp() == null || req.getOtp().isBlank()) {
-                return ApiResponse.ok("OTP_REQUIRED", Map.of("requireOtp", true));
+                String otpChallengeToken = authSecurityService.issueOtpChallengeToken(account);
+                return ApiResponse.ok("OTP_REQUIRED", Map.of(
+                        "requireOtp", true,
+                        "accountId", account.getAccountId(),
+                        "otpChallengeToken", otpChallengeToken
+                ));
             }
             if (!authSecurityService.verifyOtp(account, req.getOtp())) {
                 auditLogger.log(account.getUsername(), "SIGN_IN_OTP_FAILED", account.getAccountId(), "Mã OTP không hợp lệ");
@@ -85,9 +91,99 @@ public class SignInController {
             }
         }
 
-        account.setFailedLoginAttempts(0);
-        account.setLockedUntil(null);
-        userDB.saveAccount(account);
+        return completeSignIn(account, now);
+    }
+
+    /** UC 2.1 (Bước 2 cho Admin/Kế toán): xác thực OTP độc lập theo AS03 Hình 2.1.4a (POST /api/auth/verify-otp). */
+    @PostMapping("/verify-otp")
+    @Transactional
+    public ApiResponse<Map<String, Object>> verifyOtp(@Valid @RequestBody VerifyOtpRequest req) {
+        if (!authSecurityService.verifyOtpChallengeToken(req.getOtpChallengeToken(), req.getAccountId())) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Phiên xác thực OTP không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
+        }
+        Account account = userDB.getAccountById(req.getAccountId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "Tài khoản không tồn tại."));
+
+        LocalDateTime now = LocalDateTime.now();
+        if (account.isLockedOrInactive(now)) {
+            throw new BusinessException(HttpStatus.LOCKED, "Tài khoản đang bị khóa. Vui lòng thử lại sau.");
+        }
+        if (!authSecurityService.verifyOtp(account, req.getOtp())) {
+            auditLogger.log(account.getUsername(), "SIGN_IN_OTP_FAILED", account.getAccountId(), "Mã OTP không hợp lệ");
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Mã OTP không hợp lệ.");
+        }
+        return completeSignIn(account, now);
+    }
+
+    /** UC 2.3 (Bước 1): xác minh tài khoản và email/SĐT khôi phục theo AS03 Hình 2.3.4a. */
+    @PostMapping("/forgot-password/verify")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> verifyRecoveryAccount(@Valid @RequestBody ForgotPasswordVerifyRequest req) {
+        Account account = userDB.verifyRecoveryInfo(req.getAccount(), req.getRecoveryContact())
+                .orElseThrow(() -> {
+                    auditLogger.log(req.getAccount().trim(), "PASSWORD_RECOVERY_FAILED", "UNKNOWN",
+                            "Thông tin tài khoản hoặc liên hệ khôi phục không khớp");
+                    return new BusinessException(HttpStatus.NOT_FOUND,
+                            "Không tìm thấy tài khoản hoặc thông tin xác minh không khớp.");
+                });
+
+        if ("LOCKED".equalsIgnoreCase(account.getStatus())) {
+            throw new BusinessException(HttpStatus.LOCKED,
+                    "Tài khoản đang bị Quản trị viên khóa. Vui lòng liên hệ quản trị hệ thống.");
+        }
+
+        String recoveryToken = authSecurityService.issueRecoveryToken(account);
+        auditLogger.log(account.getUsername(), "PASSWORD_RECOVERY_VERIFIED", account.getAccountId(),
+                "Xác minh thông tin khôi phục mật khẩu thành công");
+
+        return ApiResponse.ok("Xác minh tài khoản thành công. Vui lòng đặt mật khẩu mới.", Map.of(
+                "accountId", account.getAccountId(),
+                "username", account.getUsername(),
+                "recoveryToken", recoveryToken
+        ));
+    }
+
+    /** UC 2.3 (Bước 2): đặt lại mật khẩu mới đã băm BCrypt và hủy toàn bộ phiên cũ (AS03 Hình 2.3.4a). */
+    @PostMapping("/forgot-password/reset")
+    @Transactional
+    public ApiResponse<Map<String, Object>> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        if (!authSecurityService.verifyRecoveryToken(req.getRecoveryToken(), req.getAccountId())) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED,
+                    "Phiên khôi phục mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng xác minh lại.");
+        }
+        if (req.getConfirmPassword() != null && !req.getNewPassword().equals(req.getConfirmPassword())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Mật khẩu xác nhận không khớp.");
+        }
+        if (!authSecurityService.validatePasswordPolicy(req.getNewPassword())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Mật khẩu mới phải có tối thiểu 8 ký tự, bao gồm cả chữ cái và chữ số.");
+        }
+
+        Account account = userDB.getAccountById(req.getAccountId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
+        if ("LOCKED".equalsIgnoreCase(account.getStatus())) {
+            throw new BusinessException(HttpStatus.LOCKED,
+                    "Tài khoản đang bị Quản trị viên khóa. Vui lòng liên hệ quản trị hệ thống.");
+        }
+
+        String passwordHash = authSecurityService.hashPassword(req.getNewPassword());
+        account.updatePassword(passwordHash);
+        userDB.update(account);
+        userDB.invalidateSessionsByAccount(account.getAccountId());
+
+        auditLogger.log(account.getUsername(), "PASSWORD_RESET", account.getAccountId(),
+                "Đặt lại mật khẩu thành công và hủy toàn bộ phiên đăng nhập cũ");
+
+        return ApiResponse.ok("Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.", Map.of(
+                "accountId", account.getAccountId(),
+                "username", account.getUsername(),
+                "resetSuccess", true
+        ));
+    }
+
+    private ApiResponse<Map<String, Object>> completeSignIn(Account account, LocalDateTime now) {
+        account.resetFailedLogin();
+        userDB.update(account);
 
         String sessionId = UUID.randomUUID().toString();
         String jwt = authSecurityService.issueAccessToken(account, sessionId);
@@ -143,10 +239,39 @@ public class SignInController {
 
     @Data
     public static class SignInRequest {
-        @NotBlank
+        @NotBlank(message = "Vui lòng nhập tên đăng nhập hoặc email.")
         private String username;
-        @NotBlank
+        @NotBlank(message = "Vui lòng nhập mật khẩu.")
         private String password;
         private String otp;
+    }
+
+    @Data
+    public static class VerifyOtpRequest {
+        @NotBlank(message = "Thiếu mã tài khoản.")
+        private String accountId;
+        @NotBlank(message = "Thiếu phiên xác thực OTP.")
+        private String otpChallengeToken;
+        @NotBlank(message = "Vui lòng nhập mã OTP.")
+        private String otp;
+    }
+
+    @Data
+    public static class ForgotPasswordVerifyRequest {
+        @NotBlank(message = "Vui lòng nhập tên đăng nhập hoặc email.")
+        private String account;
+        @NotBlank(message = "Vui lòng nhập email hoặc số điện thoại xác minh.")
+        private String recoveryContact;
+    }
+
+    @Data
+    public static class ResetPasswordRequest {
+        @NotBlank(message = "Thiếu mã tài khoản.")
+        private String accountId;
+        @NotBlank(message = "Thiếu mã phiên khôi phục.")
+        private String recoveryToken;
+        @NotBlank(message = "Vui lòng nhập mật khẩu mới.")
+        private String newPassword;
+        private String confirmPassword;
     }
 }

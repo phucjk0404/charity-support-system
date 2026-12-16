@@ -12,12 +12,35 @@ export interface ApiEnvelope<T> {
 export interface SignInResponse {
   accessToken?: string;
   requireOtp?: boolean;
+  otpChallengeToken?: string;
   accountId?: string;
   username?: string;
   fullName?: string;
   email?: string;
   phoneNumber?: string;
   role?: Role;
+}
+
+export interface SignUpResponse {
+  accountId: string;
+  username: string;
+  fullName: string;
+  email: string;
+  phoneNumber?: string;
+  role: Role;
+  status: string;
+}
+
+export interface ForgotPasswordVerifyResponse {
+  accountId: string;
+  username: string;
+  recoveryToken: string;
+}
+
+export interface ResetPasswordResponse {
+  accountId: string;
+  username: string;
+  resetSuccess: boolean;
 }
 
 export function isAuthBackendUnreachable(err: unknown): boolean {
@@ -39,6 +62,9 @@ export const authApi = {
   signIn: (payload: { username: string; password: string; otp?: string }) =>
     restHttpsClient.post<ApiEnvelope<SignInResponse>>('/auth/signin', payload),
 
+  verifyOtp: (payload: { accountId: string; otpChallengeToken: string; otp: string }) =>
+    restHttpsClient.post<ApiEnvelope<SignInResponse>>('/auth/verify-otp', payload),
+
   signOut: (token?: string) =>
     restHttpsClient.post<ApiEnvelope<void>>(
       '/auth/signout',
@@ -49,6 +75,7 @@ export const authApi = {
   signUp: (payload: {
     username: string;
     password: string;
+    confirmPassword?: string;
     fullName: string;
     email: string;
     phoneNumber?: string;
@@ -57,5 +84,15 @@ export const authApi = {
     availability?: string;
     address?: string;
     circumstanceSummary?: string;
-  }) => restHttpsClient.post<ApiEnvelope<Record<string, unknown>>>('/auth/signup', payload),
+  }) => restHttpsClient.post<ApiEnvelope<SignUpResponse>>('/auth/signup', payload),
+
+  verifyRecoveryAccount: (payload: { account: string; recoveryContact: string }) =>
+    restHttpsClient.post<ApiEnvelope<ForgotPasswordVerifyResponse>>('/auth/forgot-password/verify', payload),
+
+  resetPassword: (payload: {
+    accountId: string;
+    recoveryToken: string;
+    newPassword: string;
+    confirmPassword: string;
+  }) => restHttpsClient.post<ApiEnvelope<ResetPasswordResponse>>('/auth/forgot-password/reset', payload),
 };

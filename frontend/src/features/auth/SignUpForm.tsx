@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserPlus, AlertCircle, Heart, HandHelping, LifeBuoy } from 'lucide-react';
+import { UserPlus, AlertCircle, Heart, HandHelping, LifeBuoy, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../context/AppStoreContext';
+import { authApi, extractAuthApiError, isAuthBackendUnreachable } from '../../api/auth.api';
 
 /** SignUpForm — Presentation Form (UC 2.2: Đăng ký tài khoản) */
 export const SignUpForm: React.FC = () => {
-  const { signUp } = useAppStore();
+  const { signUp, pushToast } = useAppStore();
   const navigate = useNavigate();
 
   const [role, setRole] = useState<'DONOR' | 'VOLUNTEER' | 'BENEFICIARY'>('DONOR');
@@ -20,11 +21,26 @@ export const SignUpForm: React.FC = () => {
   const [availability, setAvailability] = useState('');
   const [address, setAddress] = useState('');
   const [circumstanceSummary, setCircumstanceSummary] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const cleanUsername = username.trim();
+    const cleanFullName = fullName.trim();
+    const cleanEmail = email.trim();
+    const cleanPhone = phoneNumber.trim();
+
+    if (!cleanUsername || !cleanFullName || !cleanEmail) {
+      setError('Vui lòng nhập đầy đủ họ tên, tên đăng nhập và địa chỉ email.');
+      return;
+    }
+    if (cleanPhone && !/^[0-9+\-\s]{9,15}$/.test(cleanPhone)) {
+      setError('Số điện thoại không đúng định dạng (9–15 chữ số).');
+      return;
+    }
     if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
       setError('Mật khẩu phải tối thiểu 8 ký tự và bao gồm cả chữ và số.');
       return;
@@ -33,22 +49,58 @@ export const SignUpForm: React.FC = () => {
       setError('Mật khẩu xác nhận không khớp.');
       return;
     }
-    const res = signUp({
-      username: username.trim(),
-      fullName: fullName.trim(),
-      email: email.trim(),
-      phoneNumber: phoneNumber.trim(),
-      role,
-      skills: role === 'VOLUNTEER' ? skills : undefined,
-      availability: role === 'VOLUNTEER' ? availability : undefined,
-      address: role === 'BENEFICIARY' ? address : undefined,
-      circumstanceSummary: role === 'BENEFICIARY' ? circumstanceSummary : undefined,
-    });
-    if (!res.ok) {
-      setError(res.error || 'Đăng ký thất bại.');
-      return;
+
+    setSubmitting(true);
+    try {
+      const res = await authApi.signUp({
+        username: cleanUsername,
+        password,
+        confirmPassword,
+        fullName: cleanFullName,
+        email: cleanEmail,
+        phoneNumber: cleanPhone || undefined,
+        role,
+        skills: role === 'VOLUNTEER' ? skills.trim() || undefined : undefined,
+        availability: role === 'VOLUNTEER' ? availability.trim() || undefined : undefined,
+        address: role === 'BENEFICIARY' ? address.trim() || undefined : undefined,
+        circumstanceSummary: role === 'BENEFICIARY' ? circumstanceSummary.trim() || undefined : undefined,
+      });
+
+      pushToast({
+        type: 'success',
+        title: 'Đăng ký tài khoản thành công!',
+        description: `Tài khoản ${res.data?.username || cleanUsername} đã được tạo. Vui lòng đăng nhập.`,
+      });
+      navigate('/auth/signin', {
+        state: {
+          registeredUsername: res.data?.username || cleanUsername,
+          notice: 'Đăng ký tài khoản thành công! Vui lòng đăng nhập bằng mật khẩu vừa tạo.',
+        },
+      });
+    } catch (err) {
+      if (isAuthBackendUnreachable(err)) {
+        const res = signUp({
+          username: cleanUsername,
+          fullName: cleanFullName,
+          email: cleanEmail,
+          phoneNumber: cleanPhone,
+          role,
+          skills: role === 'VOLUNTEER' ? skills : undefined,
+          availability: role === 'VOLUNTEER' ? availability : undefined,
+          address: role === 'BENEFICIARY' ? address : undefined,
+          circumstanceSummary: role === 'BENEFICIARY' ? circumstanceSummary : undefined,
+        });
+        if (!res.ok) {
+          setError(res.error || 'Đăng ký thất bại.');
+          return;
+        }
+        navigate('/campaigns');
+        return;
+      }
+      setError(extractAuthApiError(err, 'Đăng ký tài khoản thất bại. Vui lòng kiểm tra lại thông tin.'));
+    } finally {
+      setSubmitting(false);
     }
-    navigate('/campaigns');
   };
 
   const roleCards = [
@@ -274,12 +326,29 @@ export const SignUpForm: React.FC = () => {
             </div>
           )}
 
-          <button
-            type="submit"
-            className="w-full py-2.5 px-4 rounded-lg bg-cta-500 hover:bg-cta-600 text-white font-semibold text-sm transition-colors cursor-pointer"
-          >
-            Hoàn tất đăng ký tài khoản
-          </button>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/campaigns')}
+              className="sm:w-1/3 py-2.5 px-4 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+            >
+              Hủy đăng ký
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="sm:flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-cta-500 hover:bg-cta-600 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Đang tạo tài khoản...</span>
+                </>
+              ) : (
+                <span>Hoàn tất đăng ký tài khoản</span>
+              )}
+            </button>
+          </div>
         </form>
 
         <p className="text-center text-sm text-slate-600 mt-5">
