@@ -482,21 +482,58 @@ interface AppStoreContextValue {
 const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
 export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [accounts, setAccounts] = useState<Account[]>(INITIAL_ACCOUNTS);
-  const [currentUser, setCurrentUser] = useState<Account | null>(INITIAL_ACCOUNTS[0]);
-  const [campaigns, setCampaigns] = useState<Campaign[]>(INITIAL_CAMPAIGNS);
-  const [donations, setDonations] = useState<Donation[]>(INITIAL_DONATIONS);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [currentUser, setCurrentUser] = useState<Account | null>(null);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [donations, setDonations] = useState<Donation[]>([]);
   const [volunteerRegistrations, setVolunteerRegistrations] =
-    useState<VolunteerRegistration[]>(INITIAL_VOLUNTEER_REGS);
+    useState<VolunteerRegistration[]>([]);
   const [volunteerParticipations, setVolunteerParticipations] =
-    useState<VolunteerParticipation[]>(INITIAL_PARTICIPATIONS);
-  const [supportRequests, setSupportRequests] = useState<SupportRequest[]>(INITIAL_SUPPORT_REQUESTS);
-  const [supportReceipts, setSupportReceipts] = useState<SupportReceipt[]>(INITIAL_SUPPORT_RECEIPTS);
-  const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
-  const [financialReports, setFinancialReports] = useState<FinancialReport[]>(INITIAL_REPORTS);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+    useState<VolunteerParticipation[]>([]);
+  const [supportRequests, setSupportRequests] = useState<SupportRequest[]>([]);
+  const [supportReceipts, setSupportReceipts] = useState<SupportReceipt[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [financialReports, setFinancialReports] = useState<FinancialReport[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [pendingPaymentDonation, setPendingPaymentDonation] = useState<Donation | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // Khôi phục phiên đăng nhập thật từ JWT khi tải lại trang (F5) thông qua GET /api/auth/me
+  useEffect(() => {
+    const token = localStorage.getItem('charity_jwt_token');
+    if (!token || token.startsWith('demo-jwt-') || token.split('.').length !== 3) {
+      if (token && token.startsWith('demo-jwt-')) {
+        localStorage.removeItem('charity_jwt_token');
+      }
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const res = await authApi.me();
+        if (!active || !res.success || !res.data) return;
+        const u = res.data;
+        setCurrentUser({
+          accountId: u.accountId,
+          username: u.username,
+          role: u.role,
+          status: u.status || 'ACTIVE',
+          fullName: u.fullName || u.username,
+          email: u.email || '',
+          phoneNumber: u.phoneNumber || '',
+          failedLoginAttempts: u.failedLoginAttempts ?? 0,
+          version: u.version ?? 1,
+        });
+      } catch {
+        if (!active) return;
+        localStorage.removeItem('charity_jwt_token');
+        setCurrentUser(null);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

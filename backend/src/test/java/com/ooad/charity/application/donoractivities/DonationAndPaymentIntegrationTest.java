@@ -129,12 +129,14 @@ class DonationAndPaymentIntegrationTest {
         Campaign before = campaignDB.getCampaignById("CMP-2026-02").orElseThrow();
         BigDecimal beforeCollected = before.getCollectedAmount();
 
-        // 1) Initiate donation
+        // 1) Initiate donation (requires positive amount)
+        BigDecimal amount = new BigDecimal("250000");
         MvcResult initRes = mockMvc.perform(post("/api/donations")
                         .header("Authorization", "Bearer " + donorToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "campaignId", "CMP-2026-02",
+                                "amount", amount,
                                 "message", "Ung ho bao lu"
                         ))))
                 .andExpect(status().isOk())
@@ -155,15 +157,15 @@ class DonationAndPaymentIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         // 3) PENDING_RETRY -> 200 OK, does NOT add to campaign collectedAmount
-        BigDecimal amount = new BigDecimal("250000");
-        String validSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(txnId, amount));
+        String pendingSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(txnId, amount, "PENDING_RETRY"));
+        String successSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(txnId, amount, "SUCCESS"));
         mockMvc.perform(post("/api/payments/webhook/callback")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "transactionId", txnId,
                                 "amount", amount,
                                 "status", "PENDING_RETRY",
-                                "signature", validSig
+                                "signature", pendingSig
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.paymentStatus").value("PENDING_RETRY"));
@@ -203,7 +205,7 @@ class DonationAndPaymentIntegrationTest {
                                 "transactionId", txnId,
                                 "amount", amount,
                                 "status", "SUCCESS",
-                                "signature", validSig
+                                "signature", successSig
                         ))))
                 .andExpect(status().isOk());
 

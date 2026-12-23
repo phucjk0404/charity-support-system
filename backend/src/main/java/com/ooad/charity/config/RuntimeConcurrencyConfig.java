@@ -12,20 +12,11 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import java.util.concurrent.Executor;
 
 /**
- * RuntimeConcurrencyConfig — Cấu hình 8 luồng thực thi đồng thời khớp 1-1 với
- * tài liệu Describe the Run-time Architecture (Mục 3.2, Bảng 2) & Architecture Handbook (Mục 4.1):
- *
- * ApplicationServerProcess (charity-api.jar):
- *   1. RequestWorkerThread (1..*)  — cấu hình qua server.tomcat.threads trong application.yml
- *   2. DonationThread (0..*)       — bean "donationExecutor"
- *   3. PaymentThread (0..*)        — bean "paymentExecutor"
- *   4. ReviewVolunteerThread (0..*)— bean "reviewVolunteerExecutor"
- *   5. ReviewSupportThread (0..*)  — bean "reviewSupportExecutor"
- *   6. AggregationThread (0..*)    — bean "aggregationExecutor"
- *
- * NotificationWorkerProcess (notification-worker.jar — Singleton):
- *   7. NotificationWorker (1)      — bean "notificationWorkerExecutor" (đơn luồng tuần tự, pool = 1)
- *   8. RetryJob (1)                — bean "retryJobScheduler" (đơn luồng định kỳ, pool = 1)
+ * RuntimeConcurrencyConfig — Cấu hình các nhóm luồng thực thi thực tế của hệ thống:
+ * - ApplicationServerProcess: RequestWorkerThread (Tomcat server.tomcat.threads trong application.yml)
+ * - NotificationWorkerProcess:
+ *   1. NotificationWorker (1) — bean "notificationWorkerExecutor" (đơn luồng tuần tự, pool = 1)
+ *   2. RetryJob (1)           — bean "retryJobScheduler" (đơn luồng định kỳ, pool = 1)
  */
 @Configuration
 public class RuntimeConcurrencyConfig implements AsyncConfigurer, SchedulingConfigurer {
@@ -54,31 +45,6 @@ public class RuntimeConcurrencyConfig implements AsyncConfigurer, SchedulingConf
         return scheduler;
     }
 
-    @Bean(name = "donationExecutor")
-    public ThreadPoolTaskExecutor donationExecutor() {
-        return buildWorkerPool("DonationThread-", 2, 16, 200);
-    }
-
-    @Bean(name = "paymentExecutor")
-    public ThreadPoolTaskExecutor paymentExecutor() {
-        return buildWorkerPool("PaymentThread-", 2, 16, 200);
-    }
-
-    @Bean(name = "reviewVolunteerExecutor")
-    public ThreadPoolTaskExecutor reviewVolunteerExecutor() {
-        return buildWorkerPool("ReviewVolunteerThread-", 1, 8, 100);
-    }
-
-    @Bean(name = "reviewSupportExecutor")
-    public ThreadPoolTaskExecutor reviewSupportExecutor() {
-        return buildWorkerPool("ReviewSupportThread-", 1, 8, 100);
-    }
-
-    @Bean(name = "aggregationExecutor")
-    public ThreadPoolTaskExecutor aggregationExecutor() {
-        return buildWorkerPool("AggregationThread-", 2, 8, 100);
-    }
-
     @Override
     public Executor getAsyncExecutor() {
         return notificationWorkerExecutor();
@@ -88,17 +54,5 @@ public class RuntimeConcurrencyConfig implements AsyncConfigurer, SchedulingConf
     public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
         TaskScheduler scheduler = retryJobScheduler();
         taskRegistrar.setTaskScheduler(scheduler);
-    }
-
-    private ThreadPoolTaskExecutor buildWorkerPool(String prefix, int core, int max, int queueCapacity) {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(core);
-        executor.setMaxPoolSize(max);
-        executor.setQueueCapacity(queueCapacity);
-        executor.setThreadNamePrefix(prefix);
-        executor.setWaitForTasksToCompleteOnShutdown(true);
-        executor.setAwaitTerminationSeconds(15);
-        executor.initialize();
-        return executor;
     }
 }

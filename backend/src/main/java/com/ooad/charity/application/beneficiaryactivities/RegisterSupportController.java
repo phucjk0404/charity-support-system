@@ -21,14 +21,21 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -57,6 +64,40 @@ public class RegisterSupportController {
         return ApiResponse.ok(campaignDB.getOpenSupportCampaigns());
     }
 
+    /** UC 2.10: Tải lên tệp minh chứng thật (ảnh JPG/PNG/WEBP hoặc PDF, tối đa 5 MB). */
+    @PostMapping(value = "/evidence/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('BENEFICIARY')")
+    public ApiResponse<Map<String, Object>> uploadEvidence(
+            Authentication auth,
+            @RequestParam("file") MultipartFile file
+    ) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Vui lòng chọn tệp minh chứng để tải lên.");
+        }
+        String originalName = file.getOriginalFilename();
+        fileValidationHelper.validateEvidenceFile(originalName, file.getSize());
+
+        String safeBase = Paths.get(originalName).getFileName().toString()
+                .replaceAll("[^a-zA-Z0-9._-]", "_");
+        String storedName = UUID.randomUUID().toString().substring(0, 8) + "_" + safeBase;
+        try {
+            Path uploadDir = Paths.get("uploads", "evidence").toAbsolutePath().normalize();
+            Files.createDirectories(uploadDir);
+            Path target = uploadDir.resolve(storedName).normalize();
+            file.transferTo(target);
+        } catch (IOException ex) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu tệp minh chứng lên máy chủ.");
+        }
+
+        String evidenceUrl = "/uploads/evidence/" + storedName;
+        auditLogger.log(auth.getName(), "UPLOAD_EVIDENCE", storedName, "size=" + file.getSize());
+        return ApiResponse.ok("Tải tệp minh chứng thành công.", Map.of(
+                "fileName", originalName,
+                "evidenceDocumentUrl", evidenceUrl,
+                "sizeBytes", file.getSize()
+        ));
+    }
+
     @PostMapping("/requests")
     @PreAuthorize("hasRole('BENEFICIARY')")
     @Transactional
@@ -76,9 +117,10 @@ public class RegisterSupportController {
         if (req.getCircumstanceDetail() == null || req.getCircumstanceDetail().isBlank()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Vui lòng mô tả chi tiết hoàn cảnh khó khăn.");
         }
-        if (req.getEvidenceDocumentUrl() != null && !req.getEvidenceDocumentUrl().isBlank()) {
-            fileValidationHelper.validateEvidenceReference(req.getEvidenceDocumentUrl());
+        if (req.getEvidenceDocumentUrl() == null || req.getEvidenceDocumentUrl().isBlank()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Vui lòng đính kèm tài liệu minh chứng hợp lệ.");
         }
+        fileValidationHelper.validateEvidenceReference(req.getEvidenceDocumentUrl());
 
         Beneficiary beneficiary = userDB.ensureBeneficiaryProfile(auth.getName());
         if (req.getAddress() != null && !req.getAddress().isBlank()) {
@@ -126,6 +168,7 @@ public class RegisterSupportController {
         private String campaignId;
         @NotBlank
         private String circumstanceDetail;
+        @NotBlank(message = "Vui lòng đính kèm tài liệu minh chứng.")
         private String evidenceDocumentUrl;
         @NotNull
         @DecimalMin("10000")

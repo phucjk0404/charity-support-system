@@ -48,7 +48,8 @@ export const SupportRequestForm: React.FC = () => {
   );
   const [requestedAmount, setRequestedAmount] = useState<number>(5000000);
   const [circumstanceDetail, setCircumstanceDetail] = useState('');
-  const [evidenceDocumentUrl, setEvidenceDocumentUrl] = useState('giay-xac-nhan-ho-ngheo-2026.pdf');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [evidenceDocumentUrl, setEvidenceDocumentUrl] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -92,20 +93,46 @@ export const SupportRequestForm: React.FC = () => {
       setError('Vui lòng trình bày chi tiết hoàn cảnh khó khăn.');
       return;
     }
-    const evidenceErr = validateEvidenceClient(evidenceDocumentUrl);
-    if (evidenceErr) {
-      setError(evidenceErr);
+    if (!selectedFile && !evidenceDocumentUrl.trim()) {
+      setError('Vui lòng chọn tệp minh chứng (JPG, PNG, WEBP hoặc PDF, tối đa 5 MB).');
       return;
+    }
+    if (selectedFile) {
+      const fileErr = validateEvidenceClient(selectedFile.name);
+      if (fileErr) {
+        setError(fileErr);
+        return;
+      }
+      if (selectedFile.size > 5 * 1024 * 1024) {
+        setError('Dung lượng tệp minh chứng vượt quá giới hạn tối đa 5 MB.');
+        return;
+      }
+    } else {
+      const evidenceErr = validateEvidenceClient(evidenceDocumentUrl);
+      if (evidenceErr) {
+        setError(evidenceErr);
+        return;
+      }
     }
 
     if (hasRealSupportJwt()) {
       setSubmitting(true);
       try {
+        let finalEvidenceUrl = evidenceDocumentUrl.trim();
+        if (selectedFile) {
+          const uploadRes = await supportApi.uploadEvidence(selectedFile);
+          if (!uploadRes.success || !uploadRes.data?.evidenceDocumentUrl) {
+            setError(uploadRes.message || 'Tải tệp minh chứng thất bại.');
+            setSubmitting(false);
+            return;
+          }
+          finalEvidenceUrl = uploadRes.data.evidenceDocumentUrl;
+        }
         const res = await supportApi.submitRequest({
           campaignId,
           requestedAmount,
           circumstanceDetail: circumstanceDetail.trim(),
-          evidenceDocumentUrl: evidenceDocumentUrl.trim(),
+          evidenceDocumentUrl: finalEvidenceUrl,
         });
         if (res.success) {
           pushToast({
@@ -223,15 +250,29 @@ export const SupportRequestForm: React.FC = () => {
           <label htmlFor="sr-doc" className="block text-sm font-medium text-[#202722] mb-1.5">
             Tài liệu minh chứng <span className="text-[#A62C2B]">*</span>
           </label>
-          <div className="relative">
-            <Paperclip className="w-4 h-4 text-[#606B65] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="flex flex-col gap-2">
+            <label
+              htmlFor="sr-doc"
+              className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-dashed border-[#CBD2CB] bg-[#FAF9F6] hover:border-[#174A3A] text-sm text-[#202722] cursor-pointer transition-colors"
+            >
+              <Paperclip className="w-4 h-4 text-[#174A3A] shrink-0" />
+              <span className="truncate">
+                {selectedFile
+                  ? `${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`
+                  : 'Chọn tệp minh chứng từ máy tính (JPG, PNG, WEBP, PDF)...'}
+              </span>
+            </label>
             <input
               id="sr-doc"
-              type="text"
-              required
-              value={evidenceDocumentUrl}
-              onChange={(e) => setEvidenceDocumentUrl(e.target.value)}
-              className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-[#E5E7E2] bg-white text-sm text-[#202722] focus:outline-none focus:border-[#174A3A]"
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,.pdf"
+              required={!evidenceDocumentUrl}
+              onChange={(e) => {
+                const f = e.target.files?.[0] || null;
+                setSelectedFile(f);
+                if (f) setEvidenceDocumentUrl(f.name);
+              }}
+              className="sr-only"
             />
           </div>
           <p className="text-xs text-[#606B65] mt-1.5">

@@ -268,5 +268,18 @@ class SupportWorkflowIntegrationTest {
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reviewStatus").value("REJECTED"));
+
+        // Resubmit after REJECTED MUST succeed with 200 OK (no HTTP 500 UNIQUE constraint crash!)
+        mockMvc.perform(post("/api/support/requests")
+                        .header("Authorization", "Bearer " + ben3Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "campaignId", "CMP-2026-03",
+                                "circumstanceDetail", "Nop lai ho so voi muc de nghi hop ly sau khi bi tu choi",
+                                "evidenceDocumentUrl", "benh-an-bo-sung.pdf",
+                                "requestedAmount", 5000000
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewStatus").value("PENDING"));
     }
 }

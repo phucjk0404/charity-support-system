@@ -49,6 +49,16 @@ export const supportApi = {
   listOpenCampaigns: () =>
     restHttpsClient.get<ApiEnvelope<Campaign[]>>('/support/campaigns/open'),
 
+  uploadEvidence: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return restHttpsClient.post<
+      ApiEnvelope<{ fileName: string; evidenceDocumentUrl: string; sizeBytes: number }>
+    >('/support/evidence/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
   submitRequest: (payload: {
     campaignId: string;
     circumstanceDetail: string;

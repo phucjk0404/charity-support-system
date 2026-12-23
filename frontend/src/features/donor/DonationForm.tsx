@@ -126,9 +126,9 @@ export const DonationForm: React.FC = () => {
 
     const parsedAmount = expectedAmount.trim()
       ? Number(expectedAmount.replace(/[^\d]/g, ''))
-      : undefined;
-    if (parsedAmount !== undefined && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)) {
-      setError('Số tiền quyên góp dự kiến phải lớn hơn 0.');
+      : NaN;
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 1000) {
+      setError('Vui lòng nhập số tiền quyên góp tối thiểu 1.000 đ.');
       return;
     }
 
@@ -138,7 +138,7 @@ export const DonationForm: React.FC = () => {
         const res = await donationApi.initiate(
           {
             campaignId,
-            ...(parsedAmount ? { amount: parsedAmount } : {}),
+            amount: parsedAmount,
             message: message.trim() || undefined,
           },
           idempotencyKeyRef.current

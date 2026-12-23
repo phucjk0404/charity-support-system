@@ -91,6 +91,7 @@ public class UserManagementController {
         if (req.getPhoneNumber() != null) {
             acc.setPhoneNumber(req.getPhoneNumber().trim());
         }
+        boolean roleChanged = false;
         if (req.getRole() != null && !req.getRole().isBlank()) {
             String nextRole = req.getRole().trim().toUpperCase();
             if (!authSecurityService.isValidRole(nextRole)) {
@@ -99,6 +100,9 @@ public class UserManagementController {
             if (accountId.equals(auth.getName()) && !"ADMIN".equals(nextRole)) {
                 throw new BusinessException(HttpStatus.BAD_REQUEST,
                         "Quản trị viên không được tự hạ vai trò quản trị của chính mình.");
+            }
+            if (!nextRole.equalsIgnoreCase(acc.getRole())) {
+                roleChanged = true;
             }
             acc.setRole(nextRole);
         }
@@ -118,6 +122,9 @@ public class UserManagementController {
         }
 
         Account saved = userDB.update(acc);
+        if (roleChanged) {
+            userDB.invalidateSessionsByAccount(accountId);
+        }
         auditLogger.log(auth.getName(), "UPDATE_ACCOUNT", accountId, "role=" + saved.getRole());
         return ApiResponse.ok("Cập nhật tài khoản thành công.", toUserDTO(saved));
     }

@@ -36,7 +36,7 @@ export const ForgotPasswordForm: React.FC = () => {
       });
       setVerifiedAccountId(res.data.accountId);
       setVerifiedUsername(res.data.username);
-      setRecoveryToken(res.data.recoveryToken);
+      setRecoveryToken('');
       setStep('RESET');
     } catch (err) {
       setError(extractAuthApiError(err, 'Không tìm thấy tài khoản hoặc thông tin xác minh không khớp.'));
@@ -49,6 +49,10 @@ export const ForgotPasswordForm: React.FC = () => {
     e.preventDefault();
     setError('');
 
+    if (!recoveryToken.trim()) {
+      setError('Vui lòng nhập mã xác nhận 6 chữ số đã được gửi tới email của bạn.');
+      return;
+    }
     if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
       setError('Mật khẩu mới phải có tối thiểu 8 ký tự, bao gồm cả chữ cái và chữ số.');
       return;
@@ -164,8 +168,25 @@ export const ForgotPasswordForm: React.FC = () => {
         {step === 'RESET' && (
           <form onSubmit={handleResetPassword} className="mt-4 space-y-4">
             <p className="text-sm text-[#606B65]">
-              Đã xác minh tài khoản <strong className="font-medium text-[#202722]">{verifiedUsername}</strong>. Vui lòng tạo mật khẩu mới.
+              Đã gửi mã xác nhận dùng 1 lần tới email của tài khoản{' '}
+              <strong className="font-medium text-[#202722]">{verifiedUsername}</strong>. Vui lòng kiểm tra hộp thư (Mailpit) và nhập mã để đặt mật khẩu mới.
             </p>
+            <div>
+              <label htmlFor="fp-code" className="block text-sm font-medium text-[#202722] mb-1.5">
+                Mã xác nhận khôi phục (6 chữ số) *
+              </label>
+              <input
+                id="fp-code"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={recoveryToken}
+                onChange={(e) => setRecoveryToken(e.target.value)}
+                placeholder="Nhập mã 6 chữ số từ email"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7E2] text-sm tracking-widest font-mono focus:outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"
+              />
+            </div>
             <div>
               <label htmlFor="fp-newpw" className="block text-sm font-medium text-[#202722] mb-1.5">
                 Mật khẩu mới *

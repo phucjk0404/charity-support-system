@@ -6,6 +6,7 @@ import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.domain.user.Beneficiary;
 import com.ooad.charity.domain.user.Volunteer;
 import com.ooad.charity.persistence.UserDB;
+import com.ooad.charity.security.AuthSecurityService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -41,6 +42,9 @@ class AuthUseCasesIntegrationTest {
     @Autowired
     private UserDB userDB;
 
+    @Autowired
+    private AuthSecurityService authSecurityService;
+
     @Test
     void uc21_twoStepAdminOtpViaVerifyOtpEndpoint_andRejectsInvalidChallenge() throws Exception {
         // Step 1: POST /api/auth/login for ACCOUNTANT returns requireOtp + otpChallengeToken
@@ -58,6 +62,11 @@ class AuthUseCasesIntegrationTest {
 
         JsonNode data1 = objectMapper.readTree(step1.getResponse().getContentAsString()).path("data");
         String challengeToken = data1.path("otpChallengeToken").asText();
+
+        // Security check: otpChallengeToken MUST NOT bypass SecurityFilter as an access token -> 401
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + challengeToken))
+                .andExpect(status().isUnauthorized());
 
         // Wrong OTP -> 401
         mockMvc.perform(post("/api/auth/verify-otp")
@@ -225,7 +234,7 @@ class AuthUseCasesIntegrationTest {
                         ))))
                 .andExpect(status().isNotFound());
 
-        // Valid verification using username + registered phoneNumber -> 200 with recoveryToken
+        // Valid verification using username + registered phoneNumber -> 200, code sent via email (NOT exposed in JSON)
         MvcResult verifyRes = mockMvc.perform(post("/api/auth/forgot-password/verify")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -234,12 +243,14 @@ class AuthUseCasesIntegrationTest {
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.accountId").isNotEmpty())
-                .andExpect(jsonPath("$.data.recoveryToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.emailSent").value(true))
+                .andExpect(jsonPath("$.data.recoveryToken").doesNotExist())
                 .andReturn();
 
         JsonNode verifyData = objectMapper.readTree(verifyRes.getResponse().getContentAsString()).path("data");
         String accountId = verifyData.path("accountId").asText();
-        String recoveryToken = verifyData.path("recoveryToken").asText();
+        String recoveryToken = authSecurityService.peekActiveRecoveryCodeForTesting(accountId);
+        assertThat(recoveryToken).isNotBlank();
 
         // Weak password -> 400
         mockMvc.perform(post("/api/auth/forgot-password/reset")
@@ -274,6 +285,17 @@ class AuthUseCasesIntegrationTest {
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.resetSuccess").value(true));
+
+        // Reusing the same one-time recovery code MUST fail -> 401
+        mockMvc.perform(post("/api/auth/forgot-password/reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "accountId", accountId,
+                                "recoveryToken", recoveryToken,
+                                "newPassword", "AnotherPass789",
+                                "confirmPassword", "AnotherPass789"
+                        ))))
+                .andExpect(status().isUnauthorized());
 
         // Old session JWT must be revoked -> 401
         mockMvc.perform(get("/api/notifications/my")

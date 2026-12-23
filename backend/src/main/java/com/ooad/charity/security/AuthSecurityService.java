@@ -11,10 +11,13 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * AuthSecurityService — Dịch vụ bảo mật dùng chung gói Business Services::Security
@@ -30,6 +33,10 @@ public class AuthSecurityService {
     private final SecretKey signingKey;
     private final long jwtMaxAgeHours;
     private final String demoTotpCode;
+    private final SecureRandom secureRandom = new SecureRandom();
+    private final Map<String, RecoveryCodeEntry> recoveryCodes = new ConcurrentHashMap<>();
+
+    private record RecoveryCodeEntry(String code, Instant expiresAt) {}
 
     public AuthSecurityService(
             @Value("${app.security.jwt-secret}") String secret,
@@ -106,20 +113,46 @@ public class AuthSecurityService {
         return verifyScopedToken(token, expectedAccountId, "OTP_CHALLENGE");
     }
 
-    /** Cấp token khôi phục mật khẩu ngắn hạn (10 phút) sau bước /forgot-password/verify (UC 2.3). */
+    /** Cấp mã khôi phục mật khẩu 6 chữ số dùng một lần (hiệu lực 10 phút) cho UC 2.3. */
     public String issueRecoveryToken(Account account) {
-        Instant now = Instant.now();
-        return Jwts.builder()
-                .subject(account.getAccountId())
-                .claim("purpose", "PASSWORD_RESET")
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(10, ChronoUnit.MINUTES)))
-                .signWith(signingKey)
-                .compact();
+        String code = String.format("%06d", secureRandom.nextInt(1_000_000));
+        recoveryCodes.put(account.getAccountId(), new RecoveryCodeEntry(code, Instant.now().plus(10, ChronoUnit.MINUTES)));
+        return code;
+    }
+
+    /** Kiểm tra mã khôi phục hợp lệ (chưa tiêu hủy — dùng trước khi validate mật khẩu). */
+    public boolean isRecoveryTokenValid(String token, String expectedAccountId) {
+        if (token == null || token.isBlank() || expectedAccountId == null || expectedAccountId.isBlank()) {
+            return false;
+        }
+        RecoveryCodeEntry entry = recoveryCodes.get(expectedAccountId);
+        if (entry == null) {
+            return false;
+        }
+        if (Instant.now().isAfter(entry.expiresAt())) {
+            recoveryCodes.remove(expectedAccountId, entry);
+            return false;
+        }
+        return entry.code().equals(token.trim());
+    }
+
+    /** Xác thực và tiêu hủy ngay mã khôi phục một lần (trả false nếu sai, hết hạn hoặc đã dùng). */
+    public boolean consumeRecoveryToken(String token, String expectedAccountId) {
+        if (!isRecoveryTokenValid(token, expectedAccountId)) {
+            return false;
+        }
+        RecoveryCodeEntry entry = recoveryCodes.get(expectedAccountId);
+        return entry != null && recoveryCodes.remove(expectedAccountId, entry);
     }
 
     public boolean verifyRecoveryToken(String token, String expectedAccountId) {
-        return verifyScopedToken(token, expectedAccountId, "PASSWORD_RESET");
+        return consumeRecoveryToken(token, expectedAccountId);
+    }
+
+    /** Hỗ trợ integration test nội bộ đọc mã vừa cấp khi kiểm thử luồng email sandbox. */
+    public String peekActiveRecoveryCodeForTesting(String accountId) {
+        RecoveryCodeEntry entry = recoveryCodes.get(accountId);
+        return entry != null && !Instant.now().isAfter(entry.expiresAt()) ? entry.code() : null;
     }
 
     private boolean verifyScopedToken(String token, String expectedAccountId, String expectedPurpose) {

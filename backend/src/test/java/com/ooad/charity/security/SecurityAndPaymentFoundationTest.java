@@ -87,14 +87,6 @@ class SecurityAndPaymentFoundationTest {
     @Qualifier("retryJobScheduler")
     private ThreadPoolTaskScheduler retryJobScheduler;
 
-    @Autowired
-    @Qualifier("aggregationExecutor")
-    private ThreadPoolTaskExecutor aggregationExecutor;
-
-    @Autowired
-    @Qualifier("paymentExecutor")
-    private ThreadPoolTaskExecutor paymentExecutor;
-
     @Test
     void signIn_returnsProfileFieldsAndEnforcesOtpForAdmin() throws Exception {
         mockMvc.perform(post("/api/auth/signin")
@@ -287,11 +279,12 @@ class SecurityAndPaymentFoundationTest {
         JsonNode initBody = objectMapper.readTree(initRes.getResponse().getContentAsString());
         String txnId = initBody.path("data").path("transactionId").asText();
         BigDecimal amount = new BigDecimal("50000");
-        String validSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(txnId, amount));
+        String validSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(txnId, amount, "SUCCESS"));
 
-        assertThat(paymentSystem.verifyCallbackSignature(txnId, amount, validSig)).isTrue();
-        assertThat(paymentSystem.verifyCallbackSignature(txnId, amount, "tampered-signature")).isFalse();
-        assertThat(paymentSystem.verifyCallbackSignature(txnId, amount, "")).isFalse();
+        assertThat(paymentSystem.verifyCallbackSignature(txnId, amount, "SUCCESS", validSig)).isTrue();
+        assertThat(paymentSystem.verifyCallbackSignature(txnId, amount, "FAILED", validSig)).isFalse();
+        assertThat(paymentSystem.verifyCallbackSignature(txnId, amount, "SUCCESS", "tampered-signature")).isFalse();
+        assertThat(paymentSystem.verifyCallbackSignature(txnId, amount, "SUCCESS", "")).isFalse();
 
         // Invalid signature must be rejected with 400 Bad Request
         mockMvc.perform(post("/api/payments/webhook/callback")
@@ -340,7 +333,7 @@ class SecurityAndPaymentFoundationTest {
 
         // Unknown transactionId with valid HMAC & FAILED status must return 404 and NOT create orphan row
         String unknownTxn = "TXN-UNKNOWN-99999";
-        String unknownSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(unknownTxn, amount));
+        String unknownSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(unknownTxn, amount, "FAILED"));
         mockMvc.perform(post("/api/payments/webhook/callback")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -352,7 +345,7 @@ class SecurityAndPaymentFoundationTest {
                 .andExpect(status().isNotFound());
         assertThat(campaignDB.getPaymentTransaction(unknownTxn)).isEmpty();
 
-        // Invalid payment status or zero amount on SUCCESS must be rejected with 400
+        // Reusing SUCCESS signature with INVALID_STATUS must fail HMAC check (400) because status is now signed!
         mockMvc.perform(post("/api/payments/webhook/callback")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -361,7 +354,7 @@ class SecurityAndPaymentFoundationTest {
                                 "status", "INVALID_STATUS",
                                 "signature", validSig
                         ))))
-                .andExpect(status().isOk()); // Already processed idempotent check runs after signature; test unconfirmed txn next:
+                .andExpect(status().isBadRequest());
 
         MvcResult initRes2 = mockMvc.perform(post("/api/donations")
                         .header("Authorization", "Bearer " + donorToken)
@@ -375,7 +368,7 @@ class SecurityAndPaymentFoundationTest {
                 .andReturn();
         String pendingTxnId = objectMapper.readTree(initRes2.getResponse().getContentAsString())
                 .path("data").path("transactionId").asText();
-        String pendingSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(pendingTxnId, new BigDecimal("20000")));
+        String pendingSig = paymentSystem.computeHmac(paymentSystem.buildCanonicalPayload(pendingTxnId, new BigDecimal("20000"), "BOGUS_STATE"));
 
         mockMvc.perform(post("/api/payments/webhook/callback")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -498,8 +491,6 @@ class SecurityAndPaymentFoundationTest {
         assertThat(notificationWorkerExecutor.getMaxPoolSize()).isEqualTo(1);
         assertThat(notificationWorkerExecutor.getThreadNamePrefix()).isEqualTo("NotificationWorker-");
         assertThat(retryJobScheduler.getThreadNamePrefix()).isEqualTo("RetryJob-");
-        assertThat(aggregationExecutor.getThreadNamePrefix()).isEqualTo("AggregationThread-");
-        assertThat(paymentExecutor.getThreadNamePrefix()).isEqualTo("PaymentThread-");
 
         // RetryJob in Business Services::Utilities reconciles PENDING_RETRY transactions
         String txnId = "TXN-RETRY-TEST-01";

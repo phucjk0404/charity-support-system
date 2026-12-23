@@ -3,11 +3,13 @@ package com.ooad.charity.application.adminactivities;
 import com.ooad.charity.common.ApiResponse;
 import com.ooad.charity.common.BusinessException;
 import com.ooad.charity.domain.campaign.Campaign;
+import com.ooad.charity.domain.finance.Expense;
 import com.ooad.charity.domain.support.SupportReceipt;
 import com.ooad.charity.domain.support.SupportRequest;
 import com.ooad.charity.domain.user.Account;
 import com.ooad.charity.domain.user.Beneficiary;
 import com.ooad.charity.persistence.CampaignDB;
+import com.ooad.charity.persistence.FinanceDB;
 import com.ooad.charity.persistence.SupportDB;
 import com.ooad.charity.persistence.UserDB;
 import com.ooad.charity.security.AuditLogger;
@@ -40,6 +42,7 @@ public class ReviewSupportController {
 
     private final SupportDB supportDB;
     private final CampaignDB campaignDB;
+    private final FinanceDB financeDB;
     private final UserDB userDB;
     private final NotifyReviewResultController notifyReviewResultController;
     private final AuditLogger auditLogger;
@@ -99,10 +102,14 @@ public class ReviewSupportController {
             throw new BusinessException(HttpStatus.BAD_REQUEST,
                     "Không thể phê duyệt hồ sơ hỗ trợ cho chiến dịch đã đóng hoặc hoàn thành.");
         }
-        if (req.isApprove() && campaign.getCollectedAmount() != null
-                && entity.getRequestedAmount().compareTo(campaign.getCollectedAmount()) > 0) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST,
-                    "Mức hỗ trợ đề nghị vượt quá ngân sách hiện có của chiến dịch.");
+        if (req.isApprove()) {
+            BigDecimal collected = campaign.getCollectedAmount() != null ? campaign.getCollectedAmount() : BigDecimal.ZERO;
+            BigDecimal alreadySpent = financeDB.sumExpensesByCampaign(campaign.getCampaignId());
+            BigDecimal availableBalance = collected.subtract(alreadySpent);
+            if (entity.getRequestedAmount().compareTo(availableBalance) > 0) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST,
+                        "Mức hỗ trợ đề nghị vượt quá số dư khả dụng còn lại của chiến dịch.");
+            }
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -111,7 +118,7 @@ public class ReviewSupportController {
 
         if (req.isApprove()) {
             entity.setReviewStatus("APPROVED");
-            supportDB.saveReceipt(SupportReceipt.builder()
+            SupportReceipt savedReceipt = supportDB.saveReceipt(SupportReceipt.builder()
                     .receiptId("SRCP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase())
                     .requestId(entity.getRequestId())
                     .beneficiaryId(entity.getBeneficiaryId())
@@ -121,6 +128,17 @@ public class ReviewSupportController {
                     .supportNote(req.getSupportNote() != null && !req.getSupportNote().isBlank()
                             ? req.getSupportNote().trim()
                             : "Đã phê duyệt giải ngân từ quỹ chiến dịch.")
+                    .build());
+
+            // Hạch toán tự động khoản chi giải ngân hỗ trợ gắn khóa ngoại receiptId (khớp Database Design)
+            financeDB.saveExpense(Expense.builder()
+                    .expenseId("EXP-SUP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase())
+                    .campaignId(entity.getCampaignId())
+                    .recordedBy(auth.getName())
+                    .receiptId(savedReceipt.getReceiptId())
+                    .amount(savedReceipt.getSupportAmount())
+                    .purpose("Giải ngân hỗ trợ hồ sơ " + entity.getRequestId() + " (" + savedReceipt.getReceiptId() + ")")
+                    .recordedAt(now)
                     .build());
         } else {
             entity.setReviewStatus("REJECTED");

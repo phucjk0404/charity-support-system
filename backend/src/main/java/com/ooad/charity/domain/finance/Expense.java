@@ -25,6 +25,9 @@ public class Expense {
     @Column(name = "recorded_by", length = 32, nullable = false)
     private String recordedBy;
 
+    @Column(name = "receipt_id", length = 32, unique = true)
+    private String receiptId;
+
     @Column(name = "amount", precision = 15, scale = 2, nullable = false)
     private BigDecimal amount;
 

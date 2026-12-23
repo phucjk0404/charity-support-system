@@ -34,7 +34,20 @@ export interface SignUpResponse {
 export interface ForgotPasswordVerifyResponse {
   accountId: string;
   username: string;
-  recoveryToken: string;
+  emailSent?: boolean;
+  recoveryToken?: string;
+}
+
+export interface CurrentUserResponse {
+  accountId: string;
+  username: string;
+  fullName: string;
+  email: string;
+  phoneNumber?: string;
+  role: Role;
+  status: 'ACTIVE' | 'LOCKED';
+  failedLoginAttempts?: number;
+  version?: number;
 }
 
 export interface ResetPasswordResponse {
@@ -59,6 +72,8 @@ export function extractAuthApiError(err: unknown, fallback: string): string {
 
 /** Mảng 1 — Auth API (UC 2.1, 2.2, 2.3) */
 export const authApi = {
+  me: () => restHttpsClient.get<ApiEnvelope<CurrentUserResponse>>('/auth/me'),
+
   signIn: (payload: { username: string; password: string; otp?: string }) =>
     restHttpsClient.post<ApiEnvelope<SignInResponse>>('/auth/signin', payload),
 

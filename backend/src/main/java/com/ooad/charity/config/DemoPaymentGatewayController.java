@@ -65,8 +65,9 @@ public class DemoPaymentGatewayController {
         if (effectiveAmount == null) {
             effectiveAmount = BigDecimal.ZERO;
         }
+        paymentSystem.recordSimulatedGatewayStatus(req.getTransactionId(), req.getStatus());
         String signature = paymentSystem.computeHmac(
-                paymentSystem.buildCanonicalPayload(req.getTransactionId(), effectiveAmount)
+                paymentSystem.buildCanonicalPayload(req.getTransactionId(), effectiveAmount, req.getStatus())
         );
 
         DonationController.PaymentCallbackRequest callbackReq = new DonationController.PaymentCallbackRequest();

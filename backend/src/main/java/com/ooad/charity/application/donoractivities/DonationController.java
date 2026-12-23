@@ -12,7 +12,9 @@ import com.ooad.charity.persistence.UserDB;
 import com.ooad.charity.security.AuditLogger;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -86,17 +88,20 @@ public class DonationController {
 
         Campaign campaign = campaignDB.getCampaignById(req.getCampaignId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy chiến dịch."));
+        LocalDateTime now = LocalDateTime.now();
         if (!"OPEN".equalsIgnoreCase(campaign.getStatus()) || !campaign.isAcceptingDonations()) {
             throw new BusinessException("Chiến dịch hiện không tiếp nhận quyên góp.");
         }
-
-        BigDecimal initialAmount = req.getAmount() != null ? req.getAmount() : BigDecimal.ZERO;
-        if (req.getAmount() != null && req.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Số tiền quyên góp phải lớn hơn 0.");
+        if (campaign.getEndDate() != null && campaign.getEndDate().isBefore(now)) {
+            throw new BusinessException("Chiến dịch đã hết thời hạn tiếp nhận quyên góp.");
         }
+
+        if (req.getAmount() == null || req.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Vui lòng nhập số tiền quyên góp lớn hơn 0.");
+        }
+        BigDecimal initialAmount = req.getAmount();
         String txnId = "TXN-QR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         String donationId = "DON-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        LocalDateTime now = LocalDateTime.now();
 
         PaymentTransaction tx = PaymentTransaction.builder()
                 .transactionId(txnId)
@@ -151,7 +156,7 @@ public class DonationController {
      */
     @PostMapping("/payments/webhook/callback")
     public ApiResponse<PaymentTransaction> handlePaymentCallback(@Valid @RequestBody PaymentCallbackRequest req) {
-        if (!paymentSystem.verifyCallbackSignature(req.getTransactionId(), req.getAmount(), req.getSignature())) {
+        if (!paymentSystem.verifyCallbackSignature(req.getTransactionId(), req.getAmount(), req.getStatus(), req.getSignature())) {
             throw new BusinessException(HttpStatus.BAD_REQUEST,
                     "Chữ ký HMAC-SHA256 phản hồi từ cổng thanh toán không hợp lệ.");
         }
@@ -164,7 +169,13 @@ public class DonationController {
         RuntimeException lastConflict = null;
         for (int attempt = 1; attempt <= MAX_OPTIMISTIC_LOCK_RETRIES; attempt++) {
             try {
-                return transactionTemplate.execute(status -> applyPaymentCallbackInTx(req));
+                ApiResponse<PaymentTransaction> response = transactionTemplate.execute(status -> applyPaymentCallbackInTx(req));
+                if (response != null && response.getData() != null
+                        && "ABNORMAL".equalsIgnoreCase(response.getData().getPaymentStatus())) {
+                    throw new BusinessException(HttpStatus.BAD_REQUEST,
+                            "Số tiền phản hồi không khớp với số tiền giao dịch ban đầu (đã đánh dấu ABNORMAL).");
+                }
+                return response;
             } catch (ObjectOptimisticLockingFailureException | OptimisticLockException ex) {
                 lastConflict = ex;
                 log.warn("[DonationController] Optimistic lock conflict on campaign update for txnId={} (attempt {}/{}), retrying...",
@@ -184,20 +195,25 @@ public class DonationController {
                 req.getTransactionId(), req.getAmount(), req.getStatus(), req.getSignature()
         );
 
+        if ("ABNORMAL".equalsIgnoreCase(tx.getPaymentStatus())) {
+            auditLogger.log("PAYMENT_GATEWAY", "PAYMENT_ABNORMAL", tx.getTransactionId(),
+                    "amountMismatch expected=" + tx.getAmount() + ", received=" + req.getAmount());
+            return ApiResponse.ok("ABNORMAL", tx);
+        }
+
         if ("SUCCESS".equalsIgnoreCase(tx.getPaymentStatus())) {
             Donation donation = campaignDB.findDonationByTransactionId(req.getTransactionId())
                     .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy khoản quyên góp."));
-            donation.setAmount(req.getAmount());
             donation.setConfirmed(true);
             campaignDB.saveDonation(donation);
 
             Campaign campaign = campaignDB.getCampaignById(donation.getCampaignId())
                     .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy chiến dịch."));
-            campaign.setCollectedAmount(campaign.getCollectedAmount().add(req.getAmount()));
+            campaign.setCollectedAmount(campaign.getCollectedAmount().add(tx.getAmount()));
             campaignDB.save(campaign);
 
             auditLogger.log(donation.getDonorAccountId(), "PAYMENT_CONFIRMED", tx.getTransactionId(),
-                    "campaign=" + campaign.getCampaignId() + ", amount=" + req.getAmount());
+                    "campaign=" + campaign.getCampaignId() + ", amount=" + tx.getAmount());
         } else {
             auditLogger.log("PAYMENT_GATEWAY", "PAYMENT_" + tx.getPaymentStatus(), tx.getTransactionId(),
                     "amount=" + tx.getAmount());
@@ -327,6 +343,8 @@ public class DonationController {
     public static class CreateDonationRequest {
         @NotBlank
         private String campaignId;
+        @NotNull(message = "Vui lòng nhập số tiền quyên góp.")
+        @DecimalMin(value = "1000", message = "Số tiền quyên góp tối thiểu là 1.000 đ.")
         private BigDecimal amount;
         private String message;
     }

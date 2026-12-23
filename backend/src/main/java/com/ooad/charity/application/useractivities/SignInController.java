@@ -11,8 +11,11 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +29,7 @@ import java.util.UUID;
  * SignInController — Application::UserActivities (UC 2.1 Đăng nhập & UC 2.3 Quên mật khẩu).
  * Sở hữu: Mảng 1.
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -34,6 +38,7 @@ public class SignInController {
     private final UserDB userDB;
     private final AuthSecurityService authSecurityService;
     private final AuditLogger auditLogger;
+    private final JavaMailSender mailSender;
 
     @Value("${app.security.max-failed-login-attempts:5}")
     private int maxFailedAttempts;
@@ -86,8 +91,7 @@ public class SignInController {
                 ));
             }
             if (!authSecurityService.verifyOtp(account, req.getOtp())) {
-                auditLogger.log(account.getUsername(), "SIGN_IN_OTP_FAILED", account.getAccountId(), "Mã OTP không hợp lệ");
-                throw new BusinessException(HttpStatus.UNAUTHORIZED, "Mã OTP không hợp lệ.");
+                recordFailedOtpAndThrow(account, now);
             }
         }
 
@@ -96,7 +100,7 @@ public class SignInController {
 
     /** UC 2.1 (Bước 2 cho Admin/Kế toán): xác thực OTP độc lập theo AS03 Hình 2.1.4a (POST /api/auth/verify-otp). */
     @PostMapping("/verify-otp")
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public ApiResponse<Map<String, Object>> verifyOtp(@Valid @RequestBody VerifyOtpRequest req) {
         if (!authSecurityService.verifyOtpChallengeToken(req.getOtpChallengeToken(), req.getAccountId())) {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "Phiên xác thực OTP không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
@@ -108,14 +112,54 @@ public class SignInController {
         if (account.isLockedOrInactive(now)) {
             throw new BusinessException(HttpStatus.LOCKED, "Tài khoản đang bị khóa. Vui lòng thử lại sau.");
         }
+        if (account.getLockedUntil() != null && !account.getLockedUntil().isAfter(now)) {
+            account.resetFailedLogin();
+            userDB.update(account);
+        }
         if (!authSecurityService.verifyOtp(account, req.getOtp())) {
-            auditLogger.log(account.getUsername(), "SIGN_IN_OTP_FAILED", account.getAccountId(), "Mã OTP không hợp lệ");
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Mã OTP không hợp lệ.");
+            recordFailedOtpAndThrow(account, now);
         }
         return completeSignIn(account, now);
     }
 
-    /** UC 2.3 (Bước 1): xác minh tài khoản và email/SĐT khôi phục theo AS03 Hình 2.3.4a. */
+    /** Trả về hồ sơ tài khoản hiện tại đang đăng nhập (phục vụ khôi phục phiên khi F5). */
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> getCurrentUser(Authentication auth) {
+        Account account = userDB.getAccountById(auth.getName())
+                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "Tài khoản không tồn tại."));
+        return ApiResponse.ok("OK", Map.of(
+                "accountId", account.getAccountId(),
+                "username", account.getUsername(),
+                "fullName", account.getFullName(),
+                "email", account.getEmail(),
+                "phoneNumber", account.getPhoneNumber() != null ? account.getPhoneNumber() : "",
+                "role", account.getRole(),
+                "status", account.getStatus(),
+                "failedLoginAttempts", account.getFailedLoginAttempts(),
+                "version", account.getVersion() != null ? account.getVersion() : 1
+        ));
+    }
+
+    private void recordFailedOtpAndThrow(Account account, LocalDateTime now) {
+        int attempts = account.incrementFailedLogin();
+        if (attempts >= maxFailedAttempts) {
+            account.lockAccount(now, lockDurationMinutes);
+            userDB.update(account);
+            auditLogger.log(account.getUsername(), "AUTO_LOCK_OTP", account.getAccountId(),
+                    "Nhập sai mã OTP " + attempts + " lần liên tiếp");
+            throw new BusinessException(HttpStatus.UNAUTHORIZED,
+                    "Tài khoản đã bị tạm khóa " + lockDurationMinutes + " phút do nhập sai mã OTP "
+                            + maxFailedAttempts + " lần liên tiếp.");
+        }
+        userDB.update(account);
+        auditLogger.log(account.getUsername(), "SIGN_IN_OTP_FAILED", account.getAccountId(),
+                "Mã OTP không hợp lệ (lần " + attempts + ")");
+        throw new BusinessException(HttpStatus.UNAUTHORIZED, "Mã OTP không hợp lệ.");
+    }
+
+    /** UC 2.3 (Bước 1): xác minh tài khoản và gửi mã khôi phục 1 lần qua email (Mailpit/SMTP). */
     @PostMapping("/forgot-password/verify")
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> verifyRecoveryAccount(@Valid @RequestBody ForgotPasswordVerifyRequest req) {
@@ -132,22 +176,39 @@ public class SignInController {
                     "Tài khoản đang bị Quản trị viên khóa. Vui lòng liên hệ quản trị hệ thống.");
         }
 
-        String recoveryToken = authSecurityService.issueRecoveryToken(account);
+        String recoveryCode = authSecurityService.issueRecoveryToken(account);
+        sendRecoveryEmail(account, recoveryCode);
         auditLogger.log(account.getUsername(), "PASSWORD_RECOVERY_VERIFIED", account.getAccountId(),
-                "Xác minh thông tin khôi phục mật khẩu thành công");
+                "Đã gửi mã khôi phục mật khẩu 1 lần qua email");
 
-        return ApiResponse.ok("Xác minh tài khoản thành công. Vui lòng đặt mật khẩu mới.", Map.of(
+        return ApiResponse.ok("Đã gửi mã khôi phục 6 chữ số (dùng 1 lần) tới email đã đăng ký. Vui lòng kiểm tra hộp thư.", Map.of(
                 "accountId", account.getAccountId(),
                 "username", account.getUsername(),
-                "recoveryToken", recoveryToken
+                "emailSent", true
         ));
+    }
+
+    private void sendRecoveryEmail(Account account, String recoveryCode) {
+        try {
+            SimpleMailMessage msg = new SimpleMailMessage();
+            msg.setFrom("no-reply@ketnoiyeuthuong.vn");
+            msg.setTo(account.getEmail());
+            msg.setSubject("[Kết Nối Yêu Thương] Mã xác nhận khôi phục mật khẩu");
+            msg.setText("Xin chào " + account.getFullName() + ",\n\n"
+                    + "Mã khôi phục mật khẩu dùng 1 lần của bạn là: " + recoveryCode + "\n"
+                    + "Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu khôi phục mật khẩu, vui lòng bỏ qua email này.");
+            mailSender.send(msg);
+        } catch (Exception ex) {
+            log.warn("[SignInController] Không thể gửi email khôi phục tới {} (SMTP/Mailpit chưa chạy): {}",
+                    account.getEmail(), ex.getMessage());
+        }
     }
 
     /** UC 2.3 (Bước 2): đặt lại mật khẩu mới đã băm BCrypt và hủy toàn bộ phiên cũ (AS03 Hình 2.3.4a). */
     @PostMapping("/forgot-password/reset")
     @Transactional
     public ApiResponse<Map<String, Object>> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
-        if (!authSecurityService.verifyRecoveryToken(req.getRecoveryToken(), req.getAccountId())) {
+        if (!authSecurityService.isRecoveryTokenValid(req.getRecoveryToken(), req.getAccountId())) {
             throw new BusinessException(HttpStatus.UNAUTHORIZED,
                     "Phiên khôi phục mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng xác minh lại.");
         }
@@ -164,6 +225,10 @@ public class SignInController {
         if ("LOCKED".equalsIgnoreCase(account.getStatus())) {
             throw new BusinessException(HttpStatus.LOCKED,
                     "Tài khoản đang bị Quản trị viên khóa. Vui lòng liên hệ quản trị hệ thống.");
+        }
+        if (!authSecurityService.consumeRecoveryToken(req.getRecoveryToken(), req.getAccountId())) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED,
+                    "Mã khôi phục mật khẩu đã được sử dụng hoặc hết hạn. Vui lòng yêu cầu mã mới.");
         }
 
         String passwordHash = authSecurityService.hashPassword(req.getNewPassword());

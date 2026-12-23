@@ -1,5 +1,7 @@
 package com.ooad.charity.utilities;
 
+import com.ooad.charity.domain.campaign.Campaign;
+import com.ooad.charity.domain.campaign.Donation;
 import com.ooad.charity.domain.campaign.PaymentTransaction;
 import com.ooad.charity.domain.user.Notification;
 import com.ooad.charity.external.interfaces.IPaymentSystem;
@@ -12,8 +14,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +46,7 @@ public class RetryJob {
     private final NotificationWorker notificationWorker;
     private final IPaymentSystem paymentSystem;
     private final AuditLogger auditLogger;
+    private final TransactionTemplate transactionTemplate;
 
     private final Map<String, BackoffState> backoffTracker = new ConcurrentHashMap<>();
 
@@ -93,12 +98,40 @@ public class RetryJob {
                 continue;
             }
             recordAttempt(key, now);
-            String currentStatus = paymentSystem.queryTransactionStatus(tx.getTransactionId());
+            String gatewayStatus = paymentSystem.queryTransactionStatus(tx.getTransactionId());
+            if ("SUCCESS".equalsIgnoreCase(gatewayStatus) || "FAILED".equalsIgnoreCase(gatewayStatus)) {
+                reconcileTransactionStatus(tx.getTransactionId(), gatewayStatus.toUpperCase());
+            }
             auditLogger.log("SYSTEM_RETRY_JOB", "RECONCILE_PAYMENT", tx.getTransactionId(),
-                    "attempt=" + backoffTracker.get(key).attempts() + ", queriedStatus=" + currentStatus);
+                    "attempt=" + backoffTracker.get(key).attempts() + ", queriedStatus=" + gatewayStatus);
             log.info("[RetryJob] Reconciled PENDING_RETRY payment txnId={} -> status={}",
-                    tx.getTransactionId(), currentStatus);
+                    tx.getTransactionId(), gatewayStatus);
         }
+    }
+
+    private void reconcileTransactionStatus(String transactionId, String targetStatus) {
+        transactionTemplate.executeWithoutResult(status -> {
+            PaymentTransaction current = campaignDB.getPaymentTransaction(transactionId).orElse(null);
+            if (current == null || !"PENDING_RETRY".equalsIgnoreCase(current.getPaymentStatus())) {
+                return;
+            }
+            current.setPaymentStatus(targetStatus);
+            current.setUpdatedAt(LocalDateTime.now());
+            campaignDB.savePaymentTransaction(current);
+
+            if ("SUCCESS".equalsIgnoreCase(targetStatus)) {
+                campaignDB.findDonationByTransactionId(transactionId).ifPresent(donation -> {
+                    if (!donation.isConfirmed()) {
+                        donation.setConfirmed(true);
+                        campaignDB.saveDonation(donation);
+                        campaignDB.getCampaignById(donation.getCampaignId()).ifPresent(campaign -> {
+                            campaign.setCollectedAmount(campaign.getCollectedAmount().add(current.getAmount()));
+                            campaignDB.save(campaign);
+                        });
+                    }
+                });
+            }
+        });
     }
 
     private boolean isDueForRetry(String key, Instant now) {

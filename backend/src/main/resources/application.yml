@@ -59,14 +59,14 @@ app:
     worker-enabled: true
     retry-poll-ms: 60000
   security:
-    jwt-secret: "CharitySupportSystemOOADGroup5SuperSecretJwtSigningKey2026!"
+    jwt-secret: "${APP_JWT_SECRET:CharitySupportSystemOOADGroup5SuperSecretJwtSigningKey2026!}"
     jwt-max-age-hours: 24
     session-idle-timeout-minutes: 30
     max-failed-login-attempts: 5
     lock-duration-minutes: 15
-    demo-totp-code: "123456"
+    demo-totp-code: "${APP_DEMO_TOTP_CODE:123456}"
   payment:
-    hmac-secret: "CharityPaymentGatewayWebhookSecret2026"
+    hmac-secret: "${APP_PAYMENT_HMAC_SECRET:CharityPaymentGatewayWebhookSecret2026}"
   cors:
     allowed-origins: "http://localhost:5173"
 

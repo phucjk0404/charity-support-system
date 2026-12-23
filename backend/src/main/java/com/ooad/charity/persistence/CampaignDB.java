@@ -82,10 +82,15 @@ public class CampaignDB extends DB {
         return campaignRepository.save(campaign);
     }
 
-    /** Kiểm tra Idempotency chống ghi nhận trùng phản hồi từ Cổng thanh toán. */
+    /** Kiểm tra Idempotency & trạng thái kết thúc (SUCCESS/FAILED/ABNORMAL) chống xử lý trùng hoặc chuyển sai từ FAILED. */
     public boolean isAlreadyProcessed(String transactionId) {
         return paymentTransactionRepository.findById(transactionId)
-                .map(tx -> "SUCCESS".equalsIgnoreCase(tx.getPaymentStatus()))
+                .map(tx -> {
+                    String s = tx.getPaymentStatus();
+                    return "SUCCESS".equalsIgnoreCase(s)
+                            || "FAILED".equalsIgnoreCase(s)
+                            || "ABNORMAL".equalsIgnoreCase(s);
+                })
                 .orElse(false);
     }
 

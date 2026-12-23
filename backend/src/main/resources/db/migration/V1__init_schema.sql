@@ -132,7 +132,6 @@ CREATE TABLE volunteer_registration (
     rejection_reason VARCHAR(500) NULL,
     version          INT          NOT NULL DEFAULT 0,
     PRIMARY KEY (registration_id),
-    CONSTRAINT uq_vreg_volunteer_campaign UNIQUE (volunteer_id, campaign_id),
     CONSTRAINT fk_vreg_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
     CONSTRAINT fk_vreg_volunteer FOREIGN KEY (volunteer_id) REFERENCES volunteer (volunteer_id),
     CONSTRAINT fk_vreg_reviewer FOREIGN KEY (reviewed_by) REFERENCES account (account_id)
@@ -168,7 +167,6 @@ CREATE TABLE support_request (
     submitted_at          DATETIME       NOT NULL,
     version               INT            NOT NULL DEFAULT 0,
     PRIMARY KEY (request_id),
-    CONSTRAINT uq_sreq_beneficiary_campaign UNIQUE (beneficiary_id, campaign_id),
     CONSTRAINT fk_sreq_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
     CONSTRAINT fk_sreq_beneficiary FOREIGN KEY (beneficiary_id) REFERENCES beneficiary (beneficiary_id),
     CONSTRAINT fk_sreq_reviewer FOREIGN KEY (reviewed_by) REFERENCES account (account_id)
@@ -195,12 +193,15 @@ CREATE TABLE expense (
     expense_id  VARCHAR(32)    NOT NULL,
     campaign_id VARCHAR(32)    NOT NULL,
     recorded_by VARCHAR(32)    NOT NULL,
+    receipt_id  VARCHAR(32)    NULL,
     amount      DECIMAL(15, 2) NOT NULL,
     purpose     VARCHAR(500)   NOT NULL,
     recorded_at DATETIME       NOT NULL,
     PRIMARY KEY (expense_id),
+    CONSTRAINT uq_expense_receipt UNIQUE (receipt_id),
     CONSTRAINT fk_expense_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
-    CONSTRAINT fk_expense_recorder FOREIGN KEY (recorded_by) REFERENCES account (account_id)
+    CONSTRAINT fk_expense_recorder FOREIGN KEY (recorded_by) REFERENCES account (account_id),
+    CONSTRAINT fk_expense_receipt FOREIGN KEY (receipt_id) REFERENCES support_receipt (receipt_id)
 );
 
 -- 14. FinancialReport
@@ -236,9 +237,11 @@ CREATE TABLE financial_report_expense (
     CONSTRAINT fk_fre_expense FOREIGN KEY (expense_id) REFERENCES expense (expense_id)
 );
 
--- 5 chỉ mục bổ sung tối ưu hiệu năng truy vấn (khớp Database design Bảng 2)
+-- Các chỉ mục bổ sung tối ưu hiệu năng truy vấn (khớp Database design Bảng 2)
 CREATE INDEX idx_campaign_status ON campaign (status, category);
 CREATE INDEX idx_donation_campaign ON donation (campaign_id, confirmed);
+CREATE INDEX idx_donation_donor ON donation (donor_account_id, donated_at);
 CREATE INDEX idx_vreg_status ON volunteer_registration (review_status, campaign_id);
 CREATE INDEX idx_sreq_status ON support_request (review_status, campaign_id);
-CREATE INDEX idx_noti_recipient ON notification (recipient_account_id, delivery_status);
+CREATE INDEX idx_noti_recipient ON notification (recipient_account_id, created_at);
+CREATE INDEX idx_noti_status ON notification (delivery_status, created_at);

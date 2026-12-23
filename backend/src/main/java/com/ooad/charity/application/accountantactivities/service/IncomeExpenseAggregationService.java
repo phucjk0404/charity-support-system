@@ -175,6 +175,14 @@ public class IncomeExpenseAggregationService {
             throw new BusinessException("Mục đích chi và số hóa đơn không được để trống.");
         }
 
+        BigDecimal collected = campaign.getCollectedAmount() != null ? campaign.getCollectedAmount() : BigDecimal.ZERO;
+        BigDecimal alreadySpent = financeDB.sumExpensesByCampaign(campaign.getCampaignId());
+        BigDecimal availableBalance = collected.subtract(alreadySpent);
+        if (req.getAmount().compareTo(availableBalance) > 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Số tiền chi vượt quá số dư khả dụng hiện tại của chiến dịch.");
+        }
+
         LocalDateTime recordedAt = (req.getRecordedAt() != null && !req.getRecordedAt().isBlank())
                 ? parseDateTime(req.getRecordedAt(), false, "Thời gian ghi nhận")
                 : LocalDateTime.now();

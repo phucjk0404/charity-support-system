@@ -51,11 +51,14 @@ public class SecurityFilter extends OncePerRequestFilter {
             String token = header.substring(7).trim();
             try {
                 Claims claims = authSecurityService.verifyAccessToken(token);
+                String purpose = claims.get("purpose", String.class);
                 String accountId = claims.getSubject();
                 String role = claims.get("role", String.class);
                 String sessionId = claims.get("sessionId", String.class);
 
-                if (!isAccountActive(accountId) || !validateAndTouchSession(sessionId)) {
+                // Từ chối tuyệt đối mọi token tạm (OTP_CHALLENGE, PASSWORD_RESET) hoặc token thiếu sessionId
+                if (purpose != null || role == null || role.isBlank()
+                        || !isAccountActive(accountId) || !validateAndTouchSession(sessionId)) {
                     SecurityContextHolder.clearContext();
                     filterChain.doFilter(request, response);
                     return;
@@ -87,7 +90,7 @@ public class SecurityFilter extends OncePerRequestFilter {
 
     private boolean validateAndTouchSession(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) {
-            return true; // Tương thích ngược token không gắn sessionId
+            return false;
         }
         Optional<SignInSession> sessionOpt = userDB.getSessionById(sessionId);
         if (sessionOpt.isEmpty()) {
