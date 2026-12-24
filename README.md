@@ -9,7 +9,7 @@
 ## Mục Lục
 
 1. [Công nghệ sử dụng & Yêu cầu môi trường](#1-công-nghệ-sử-dụng--yêu-cầu-môi-trường)
-2. [Hướng dẫn chạy Project từ đầu (Live Reload — Vừa sửa vừa xem)](#2-hướng-dẫn-chạy-project-từ-đầu-live-reload--vừa-sửa-vừa-xem)
+2. [Hướng dẫn chạy Project từ đầu (Live Reload)](#2-hướng-dẫn-chạy-project-từ-đầu-live-reload)
 3. [Tài khoản mẫu (5 vai trò)](#3-tài-khoản-mẫu-5-vai-trò)
 4. [Cấu trúc thư mục & Ánh xạ thiết kế OOAD](#4-cấu-trúc-thư-mục--ánh-xạ-thiết-kế-ooad)
 5. [Phân chia 5 mảng việc độc lập cho 5 thành viên](#5-phân-chia-5-mảng-việc-độc-lập-cho-5-thành-viên)
@@ -42,7 +42,7 @@
 
 ---
 
-## 2. Hướng dẫn chạy Project từ đầu (Live Reload — Vừa sửa vừa xem)
+## 2. Hướng dẫn chạy Project từ đầu (Live Reload)
 
 ### Bước 0: Clone code nhánh `main`
 ```powershell
